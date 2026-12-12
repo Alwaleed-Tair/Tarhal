@@ -1,3 +1,4 @@
+import { riyadhDay, riyadhTime } from '@/pages/passenger/trip';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Send, X } from 'lucide-react';
 import { Money } from '@/components/money';
@@ -145,7 +146,8 @@ export default function ChatAssistant() {
                 {message.flights?.map((f) => (
                   <div key={f.id} className="chat-card">
                     <strong dir="ltr">{f.from} → {f.to} · {f.airline ? `${f.airline} ` : ''}{f.flightNumber}</strong>
-                    <span>{format.dateTime(f.departureTime)}</span>
+                    {/* Riyadh time, like the booking pages and the boarding pass (not the visitor's own time zone). */}
+                    <span>{format.date(riyadhDay(f.departureTime))} · <bdi dir="ltr">{riyadhTime(f.departureTime)}</bdi></span>
                     <span>{fromBefore}<Money sar={f.lowestPrice} />{fromAfter} · {t('seatsCount', { count: format.number(f.availableSeats) })}</span>
                   </div>
                 ))}
