@@ -28,6 +28,14 @@ async function main() {
   const hotelsData = JSON.parse(fs.readFileSync(hotelsPath, 'utf-8'));
   const carsData = JSON.parse(fs.readFileSync(carsPath, 'utf-8'));
 
+  // Safety: the seed wipes every table. Refuse when the database already holds real activity (any booking),
+  // unless the caller says it is a throwaway database with SEED_FORCE=true. This keeps a stray
+  // `prisma db seed` from erasing a live site's users and bookings.
+  const activity = (await prisma.booking.count()) + (await prisma.hotelBooking.count()) + (await prisma.carRental.count());
+  if (activity > 0 && process.env.SEED_FORCE !== 'true') {
+    throw new Error(`Refusing to seed: the database already has ${activity} booking(s) and seeding deletes all data. Set SEED_FORCE=true only on a disposable database.`);
+  }
+
   // 3. Clear ALL tables to prevent duplication (Order matters for foreign keys)
   await prisma.bookingTraveler.deleteMany();
   await prisma.hotelBooking.deleteMany();
