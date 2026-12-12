@@ -9,3 +9,6 @@ public/_site
 
 # Netlify CLI local state
 .netlify
+
+# GitHub Pages demo build (npm run build:pages)
+dist-pages

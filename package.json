@@ -19,7 +19,8 @@
     "auth:reset-token": "node --env-file=.env scripts/issue-password-reset.ts",
     "ai:eval": "node scripts/ai-eval.ts",
     "test:ai": "node --test tests/ai-chat.integration.ts",
-    "test:e2e": "node scripts/e2e-flow.mjs"
+    "test:e2e": "node scripts/e2e-flow.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
   },
   "repository": {
     "type": "git",
