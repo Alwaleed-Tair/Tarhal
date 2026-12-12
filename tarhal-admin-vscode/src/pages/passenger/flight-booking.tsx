@@ -434,7 +434,7 @@ export default function FlightBooking() {
             <div className="welcome-copy">
               <p className="eyebrow">{t(eyebrow)}</p>
               <h1 id="welcome-title">{t(title1)}<br />{t(title2)}</h1>
-              <p className="welcome-note">{t(note, { city: cityLabel(t, search?.to ?? to) })}</p>
+              <p className="welcome-note">{t(stage === 'hotel' && homeDay && homeDay === arrivalDay ? 'tpNoteHotelNone' : note, { city: cityLabel(t, search?.to ?? to) })}</p>
             </div>
             <div className="hero-art-reserved" aria-hidden="true">
               <span className="hero-orbit-ring hero-orbit-ring-outer" />
@@ -656,6 +656,7 @@ export default function FlightBooking() {
                   const enough = option.availableSeats >= search.passengers;
                   // Same-day round trip: the flight back must leave at least 2 hours after the outbound flight lands.
                   const tooSoon = resultsPhase === 'return' && !!flight && Date.parse(option.departureTime) < Date.parse(flight.arrivalTime) + MIN_TURNAROUND_MS;
+                  const beforeLanding = tooSoon && !!flight && Date.parse(option.departureTime) <= Date.parse(flight.arrivalTime);
                   return (
                     <article className={`flight-result-card${option.id === suggestedId ? ' is-suggested' : ''}`} key={option.id} data-testid={`flight-${option.flightNumber}`}>
                       {option.id === suggestedId && <span className="flight-suggested-tag"><Sparkles size={12} aria-hidden="true" /> {t('tpSuggestedByAssistant')}</span>}
@@ -673,7 +674,7 @@ export default function FlightBooking() {
                         <strong>{option.lowestPrice === null ? '—' : <Money sar={option.lowestPrice} />}</strong>
                         <span>{t('tpSeatsLeft', { count: format.number(option.availableSeats) })}</span>
                         <button className="flight-select-button" type="button" disabled={!enough || tooSoon} onClick={() => chooseFlight(option)} data-testid={`button-select-flight-${option.flightNumber}`}>
-                          {tooSoon ? t('tpTooSoonAfterArrival') : enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
+                          {beforeLanding ? t('tpLeavesBeforeArrival') : tooSoon ? t('tpTooSoonAfterArrival') : enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
                         </button>
                       </div>
                     </article>

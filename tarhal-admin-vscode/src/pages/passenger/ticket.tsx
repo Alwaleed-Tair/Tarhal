@@ -79,7 +79,7 @@ export default function Ticket() {
                 <header className="e-ticket-head">
                   <div>
                     <p className="e-ticket-kicker"><Plane size={14} aria-hidden="true" /> {t('tpETicket')}</p>
-                    <h1>{cityLabel(t, booking.flight.from)} <span aria-hidden="true">→</span> {cityLabel(t, booking.flight.to)}</h1>
+                    <h1>{cityLabel(t, booking.flight.from)} <span aria-hidden="true" className="ticket-route-arrow">→</span> {cityLabel(t, booking.flight.to)}</h1>
                     <p>{(language === 'ar' ? booking.flight.airlineAr : booking.flight.airline) || t('tpAirlineUnknown')} · <bdi dir="ltr">{booking.flight.flightNumber}</bdi></p>
                   </div>
                   <span className={`e-ticket-status${booking.active ? (booking.paymentStatus === 'PAID' ? ' is-issued' : '') : ' is-cancelled'}`} data-testid="ticket-status">{status && t(status)}</span>

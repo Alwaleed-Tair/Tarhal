@@ -21,7 +21,7 @@ export const passengerEn = {
 
 
   // Cities and regions
-  tpCityAlUla: 'AlUla', tpCityKhobar: 'Khobar', tpCityAbha: 'Abha', tpCityAlBaha: 'Al Baha', tpCityRiyadh: 'Riyadh', tpCityDammam: 'Dammam',
+  tpCityAlUla: 'AlUla', tpCityKhobar: 'Khobar (Dammam airport)', tpCityAbha: 'Abha', tpCityAlBaha: 'Al Baha', tpCityRiyadh: 'Riyadh', tpCityDammam: 'Dammam',
   tpCityUmluj: 'Umluj', tpCityTaif: 'Taif', tpCityJeddah: 'Jeddah', tpCityMadinah: 'Madinah',
   tpRegionRedSea: 'Red Sea coast', tpRegionAsir: 'Asir highlands', tpRegionEastern: 'Eastern Province', tpRegionHighlands: 'Highlands',
   tpRegionMountain: 'Mountain escape', tpRegionCentral: 'Central Saudi Arabia', tpRegionNorthwest: 'Northwest Saudi Arabia',
@@ -60,7 +60,7 @@ export const passengerEn = {
   tpFlight: 'Flight', tpSeats: 'Seats', tpHotel: 'Hotel', tpCar: 'Car', tpNoSeat: 'No seat', tpAirlineUnknown: 'Airline',
   tpTravelerCount: '{count} travelers', tpTravelerCount1: '{count} traveler', tpTotalPrice: 'Total price',
   tpBookedOn: 'Booked {date}', tpReference: 'Reference', tpDeparted: 'Departed', tpPaid: 'Paid', tpBookedUnpaid: 'Booked · payment pending',
-  tpCancelBooking: 'Cancel booking', tpCancelConfirm: 'Cancel this booking? Your seats will be released.', tpKeepBooking: 'Keep it', tpYesCancel: 'Yes, cancel',
+  tpCancelBooking: 'Cancel booking', tpCancelConfirm: 'Cancel this booking? Your seats will be released.', tpCancelConfirmStay: 'Cancel this booking? This cannot be undone.', tpKeepBooking: 'Keep it', tpYesCancel: 'Yes, cancel',
   tpCancelledTitle: 'Booking cancelled', tpCancelledMessage: 'Your seats are free again.',
   // Booking page (Tariq's FlightBooking)
   tpHeaderNote: 'A gentler way to get there', tpProgress: 'Booking progress', tpServices: 'Travel services', tpFooter: 'Make room for the journey.',
@@ -84,7 +84,7 @@ export const passengerEn = {
   tpResultsEyebrow: 'FLIGHT OPTIONS', tpResultsTitle: 'A few ways to get there.', tpCloseResults: 'Close flight results',
   tpSearching: 'Searching flights…', tpNoFlights: 'No flights on this day. Try another date or route.',
   tpNonstop: 'Nonstop', tpDuration: '{h}h {m}m', tpFromPrice: 'FROM, PER SEAT', tpSeatsLeft: '{count} seats left',
-  tpSelect: 'Select', tpNotEnoughSeats: 'Not enough seats', tpTooSoonAfterArrival: 'Too soon after you land', tpNoHotelNights: 'You fly back the same day, so there is no night to book a hotel for.', tpErrAlreadyStarted: 'This part of the trip has already started, so it can no longer be cancelled.',
+  tpSelect: 'Select', tpNotEnoughSeats: 'Not enough seats', tpTooSoonAfterArrival: 'Too soon after you land', tpLeavesBeforeArrival: 'Leaves before you land', tpNoHotelNights: 'You fly back the same day, so there is no night to book a hotel for.', tpErrAlreadyStarted: 'This part of the trip has already started, so it can no longer be cancelled.',
   // Seat step
   tpSeatKicker: 'YOUR PLACE ON THE FLIGHT', tpSeatTitle: 'Choose your seat.', tpSeatIntro: 'Optional: pick free {cabin} seats, or let us choose for you.',
   tpLoadingSeats: 'Loading the seat map…', tpFrontOfCabin: 'FRONT OF CABIN', tpSeatLegend: 'Seat availability legend',
@@ -100,7 +100,7 @@ export const passengerEn = {
   // Traveler step
   tpTravelersKicker: 'WHO IS FLYING', tpTravelersTitle: 'Traveler details.', tpTravelersIntro: 'Enter the details as they appear on each traveler’s passport.',
   tpTravelerOnSeat: 'Traveler {n} · seat {seat}', tpFullName: 'Full name',
-  tpErrFullName: 'Enter the first and last name.', tpErrPassport: 'Use 5 to 20 letters and numbers.', tpErrBirthDate: 'Enter a date of birth in the past.',
+  tpErrFullName: 'Enter the first and last name.', tpErrPassport: 'Use 5 to 20 letters and numbers.', tpErrBirthDate: 'Enter a date of birth in the past.', tpErrAccountUnder21: 'The account holder must be 21 or older, so this date of birth cannot be saved.', tpNoteHotelNone: 'You fly home the same day, so there is no night to book a hotel for.',
   tpFixTravelers: 'Please fix the highlighted details.', tpBackToSeats: 'Back to seats', tpContinueHotel: 'Continue to hotel',
   // Hotel step
   tpHotelKicker: 'A PLACE TO STAY', tpHotelTitle: 'Rest well in {city}.', tpHotelIntro: 'Pick a hotel and choose how many nights you would like to stay.',
@@ -230,7 +230,7 @@ export const passengerAr: Record<keyof typeof passengerEn, string> = {
 
 
 
-  tpCityAlUla: 'العُلا', tpCityKhobar: 'الخبر', tpCityAbha: 'أبها', tpCityAlBaha: 'الباحة', tpCityRiyadh: 'الرياض', tpCityDammam: 'الدمام',
+  tpCityAlUla: 'العُلا', tpCityKhobar: 'الخبر (مطار الدمام)', tpCityAbha: 'أبها', tpCityAlBaha: 'الباحة', tpCityRiyadh: 'الرياض', tpCityDammam: 'الدمام',
   tpCityUmluj: 'أملج', tpCityTaif: 'الطائف', tpCityJeddah: 'جدة', tpCityMadinah: 'المدينة المنورة',
   tpRegionRedSea: 'ساحل البحر الأحمر', tpRegionAsir: 'مرتفعات عسير', tpRegionEastern: 'المنطقة الشرقية', tpRegionHighlands: 'المرتفعات',
   tpRegionMountain: 'ملاذ جبلي', tpRegionCentral: 'وسط المملكة', tpRegionNorthwest: 'شمال غرب المملكة',
@@ -263,9 +263,9 @@ export const passengerAr: Record<keyof typeof passengerEn, string> = {
   tpNoBookingsTitle: 'ما عندك حجوزات للحين', tpNoBookingsNote: 'احجز رحلتك وبتطلع لك هنا.', tpPlanJourney: 'خطط لرحلتك',
   tpPlanningAnother: 'ناوي على رحلة ثانية؟', tpStartNew: 'ابدأ خطة رحلة جديدة',
   tpFlight: 'الرحلة', tpSeats: 'المقاعد', tpHotel: 'الفندق', tpCar: 'السيارة', tpNoSeat: 'لا يوجد مقعد', tpAirlineUnknown: 'شركة الطيران',
-  tpTravelerCount: '{count} مسافرين', tpTravelerCount1: 'مسافر واحد', tpTotalPrice: 'السعر الإجمالي',
+  tpTravelerCount: 'المسافرون: {count}', tpTravelerCount1: 'مسافر واحد', tpTotalPrice: 'السعر الإجمالي',
   tpBookedOn: 'حُجز في {date}', tpReference: 'المرجع', tpDeparted: 'أقلعت', tpPaid: 'مدفوع', tpBookedUnpaid: 'محجوز · الدفع معلّق',
-  tpCancelBooking: 'إلغاء الحجز', tpCancelConfirm: 'تبي تلغي هذا الحجز؟ مقاعدك بتصير متاحة لغيرك.', tpKeepBooking: 'لا، خلّه', tpYesCancel: 'إيه، ألغِه',
+  tpCancelBooking: 'إلغاء الحجز', tpCancelConfirm: 'تبي تلغي هذا الحجز؟ مقاعدك بتصير متاحة لغيرك.', tpCancelConfirmStay: 'تبي تلغي هذا الحجز؟ ما يمكن التراجع عن الإلغاء.', tpKeepBooking: 'لا، خلّه', tpYesCancel: 'إيه، ألغِه',
   tpCancelledTitle: 'أُلغي الحجز', tpCancelledMessage: 'مقاعدك صارت متاحة من جديد.',
   tpHeaderNote: 'طريقة أريح توصلك', tpProgress: 'مراحل الحجز', tpServices: 'خدمات السفر', tpFooter: 'جهّز نفسك للرحلة.',
   tpModeFlight: 'الرحلة', tpModeSeat: 'المقعد', tpModeTravelers: 'المسافرون', tpModeHotel: 'الفندق', tpModeCar: 'السيارة', tpModeReady: 'جاهز',
@@ -287,8 +287,8 @@ export const passengerAr: Record<keyof typeof passengerEn, string> = {
   tpErrNoDate: 'اختر تاريخ المغادرة للمتابعة.', tpErrPastDate: 'لا يمكن أن يكون تاريخ المغادرة في الماضي.',
   tpResultsEyebrow: 'خيارات الرحلات', tpResultsTitle: 'كم طريقة توصلك.', tpCloseResults: 'إغلاق نتائج الرحلات',
   tpSearching: 'ندوّر لك على رحلات…', tpNoFlights: 'ما فيه رحلات هاليوم. جرّب تاريخ أو مسار ثاني.',
-  tpNonstop: 'مباشرة', tpDuration: '{h} س {m} د', tpFromPrice: 'ابتداءً من، للمقعد', tpSeatsLeft: 'متبقٍ {count} مقاعد',
-  tpSelect: 'اختيار', tpNotEnoughSeats: 'المقاعد لا تكفي', tpTooSoonAfterArrival: 'قريبة جداً من وقت وصولك', tpNoHotelNights: 'رحلة عودتك في نفس اليوم، فما فيه ليلة تحتاج لها فندق.', tpErrAlreadyStarted: 'هذا الجزء من الرحلة بدأ، فما يمكن إلغاؤه الحين.',
+  tpNonstop: 'مباشرة', tpDuration: '{h} س {m} د', tpFromPrice: 'ابتداءً من، للمقعد', tpSeatsLeft: 'المقاعد المتبقية: {count}',
+  tpSelect: 'اختيار', tpNotEnoughSeats: 'المقاعد لا تكفي', tpTooSoonAfterArrival: 'قريبة جداً من وقت وصولك', tpLeavesBeforeArrival: 'تقلع قبل وصولك', tpNoHotelNights: 'رحلة عودتك في نفس اليوم، فما فيه ليلة تحتاج لها فندق.', tpErrAlreadyStarted: 'هذا الجزء من الرحلة بدأ، فما يمكن إلغاؤه الحين.',
   tpSeatKicker: 'مكانك على متن الطائرة', tpSeatTitle: 'اختر مقعدك.', tpSeatIntro: 'اختياري: اختر من مقاعد {cabin} المتاحة، أو خلّنا نختار لك.',
   tpLoadingSeats: 'نحمّل خريطة المقاعد…', tpFrontOfCabin: 'مقدمة المقصورة', tpSeatLegend: 'دليل توفر المقاعد',
   tpSeatAvailable: 'متاح', tpSeatTaken: 'محجوز', tpSeatTakenOrOther: 'محجوز أو درجة أخرى', tpSeatSelected: 'مختار', tpChooseSeats: 'اختيار المقاعد',
@@ -302,13 +302,13 @@ export const passengerAr: Record<keyof typeof passengerEn, string> = {
   tpHoldExpired: 'خلصت مدة الحجز المؤقت لمقاعدك. مقاعدك لسا مختارة: كمّل عشان نحجزها لك من جديد، أو اختر غيرها.',
   tpTravelersKicker: 'من المسافر', tpTravelersTitle: 'بيانات المسافرين.', tpTravelersIntro: 'اكتب البيانات زي ما هي في جواز كل مسافر.',
   tpTravelerOnSeat: 'المسافر {n} · المقعد {seat}', tpFullName: 'الاسم الكامل',
-  tpErrFullName: 'أدخل الاسم الأول والأخير.', tpErrPassport: 'استخدم من 5 إلى 20 حرفاً ورقماً.', tpErrBirthDate: 'أدخل تاريخ ميلاد في الماضي.',
+  tpErrFullName: 'أدخل الاسم الأول والأخير.', tpErrPassport: 'استخدم من 5 إلى 20 حرفاً ورقماً.', tpErrAccountUnder21: 'صاحب الحساب لازم يكون عمره 21 سنة أو أكثر، فما يمكن حفظ تاريخ الميلاد هذا.', tpNoteHotelNone: 'بترجع في نفس اليوم، فما فيه ليلة تحجز لها فندق.', tpErrBirthDate: 'أدخل تاريخ ميلاد في الماضي.',
   tpFixTravelers: 'عدّل البيانات المحددة.', tpBackToSeats: 'ارجع للمقاعد', tpContinueHotel: 'كمّل للفندق',
   tpHotelKicker: 'مكان للإقامة', tpHotelTitle: 'ارتاح زين في {city}.', tpHotelIntro: 'اختر فندق وكم ليلة بتجلس.',
 
   tpNightsLabel: 'الليالي', tpFewerNights: 'ليالٍ أقل', tpMoreNights: 'ليالٍ أكثر', tpYourStay: 'إقامتك',
   tpChooseYourHotel: 'اختر فندقك', tpHotelsIn: 'فنادق في {city}', tpPricePerNight: 'السعر لليلة',
-  tpNoHotels: 'ما فيه فنادق في {city} للحين.', tpNight1: 'ليلة واحدة', tpNights: '{count} ليالٍ', tpNightShort: 'ليلة',
+  tpNoHotels: 'ما فيه فنادق في {city} للحين.', tpNight1: 'ليلة واحدة', tpNights: 'الليالي: {count}', tpNightShort: 'ليلة',
   tpHotelEstimate: 'تقدير الفندق', tpSelectHotelTotal: 'اختر فندق عشان يطلع لك الإجمالي', tpChooseHotel: 'اختر فندق عشان تكمل، أو كمّل بدون فندق.',
   tpBackToTravelers: 'ارجع للمسافرين', tpSkipHotel: 'بدون فندق', tpContinueCar: 'كمّل للسيارة',
   tpCarKicker: 'رحلتك في مكان واحد', tpCarTitle: 'استمتع بالطريق.', tpCarIntro: 'أضف سيارة تتنقل فيها في {city}.',
@@ -357,11 +357,11 @@ tpConfirmBooking: 'تأكيد الحجز',
   tpChildAges: 'من 2 إلى 11 سنة',
   tpInfantAges: 'أقل من سنتين · بحضن البالغ',
   tpAdults1: 'بالغ واحد',
-  tpAdultsN: '{count} بالغين',
+  tpAdultsN: 'البالغون: {count}',
   tpChildren1: 'طفل واحد',
-  tpChildrenN: '{count} أطفال',
+  tpChildrenN: 'الأطفال: {count}',
   tpInfants1: 'رضيع واحد',
-  tpInfantsN: '{count} رضّع',
+  tpInfantsN: 'الرضّع: {count}',
   tpPartyRules: 'لين {max} مسافرين. كل رضيع يكون بحضن بالغ.',
   tpPassengerType: 'فئة المسافر',
   tpErrAgeAdult: 'البالغ لازم يكون عمره 12 سنة أو أكثر يوم الرحلة.',

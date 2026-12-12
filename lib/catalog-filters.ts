@@ -46,7 +46,8 @@ function checkKeys(params: URLSearchParams, allowed: string[]) {
 }
 
 export function hotelFilters(params: URLSearchParams): Prisma.HotelWhereInput {
-  checkKeys(params, ['minPrice', 'maxPrice', 'minRating', 'roomType', 'city']);
+  checkKeys(params, ['minPrice', 'maxPrice', 'minRating', 'roomType', 'city', 'name']);
+  const name = textFilter(params, 'name');
   const rawRating = read(params, 'minRating');
   if (rawRating !== undefined &&
       (!/^\d(\.\d+)?$/.test(rawRating) || Number(rawRating) < 1 || Number(rawRating) > 5)) {
@@ -57,6 +58,8 @@ export function hotelFilters(params: URLSearchParams): Prisma.HotelWhereInput {
     ...(rawRating !== undefined && { rating: { gte: Number(rawRating) } }),
     roomType: textFilter(params, 'roomType'),
     city: textFilter(params, 'city'),
+    // name: part of the hotel's name, any letter case (the admin Hotels search).
+    ...(name && { name: { contains: name.equals, mode: 'insensitive' as const } }),
   };
 }
 

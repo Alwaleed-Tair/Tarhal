@@ -166,6 +166,9 @@ img { max-width: none; }
 .auth-form-error { margin: 0; padding: 10px 12px; border-left: 3px solid #e9d6aa; border-radius: 14px; color: #203b55; background: #eef3f8; font-size: 13px; font-weight: 600; text-align: start; }
 .auth-terms { display: flex; align-items: flex-start; gap: 8px; color: #314c69; font-size: 13px; font-weight: 600; text-align: start; }
 .login-form .auth-terms input { flex: none; width: 18px; height: 18px; margin-top: 1px; padding: 0; accent-color: #2b66a3; }
+.auth-terms-text { margin: -4px 0 4px; color: #314c69; font-size: 12.5px; text-align: start; }
+.auth-terms-text summary { cursor: pointer; color: #2b66a3; font-weight: 700; }
+.auth-terms-text p { margin: 6px 0 0; line-height: 1.6; }
 .login-form button:disabled { opacity: .7; cursor: progress; }
 /* Readable text (WCAG AA): his light grey #9FB0C4 is too pale on his card; his own #486983 is used instead, and links in a
    sentence are underlined (his own hover style) so they stand out in dark mode too. */
@@ -571,3 +574,8 @@ a.Panel-Note { text-decoration: underline; }
 .seat-traveler-list li { flex-wrap: wrap; }
 .seat-traveler-name { white-space: normal; overflow-wrap: anywhere; }
 .e-ticket-table td svg { display: inline-block; margin-inline-end: 4px; }
+
+/* QA fixes: RTL arrow, disabled flight buttons, roomier date-time fields */
+[dir="rtl"] .ticket-route-arrow { display: inline-block; transform: scaleX(-1); }
+.flight-select-button:disabled { opacity: 0.55; filter: grayscale(0.6); cursor: not-allowed; box-shadow: none; }
+.car-step input[type="datetime-local"] { min-width: 13.5rem; font-size: 0.86rem; }

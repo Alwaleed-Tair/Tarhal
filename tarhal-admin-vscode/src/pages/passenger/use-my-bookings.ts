@@ -47,17 +47,24 @@ export const upcoming = (bookings: MyBooking[], now = Date.now()) =>
  */
 export function groupTrips(bookings: MyBooking[], hotels: MyHotelBooking[], cars: MyCarRental[]) {
   const usedHotels = new Set<string>(), usedCars = new Set<string>();
-  const near = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) < 30 * 60 * 1000;
+  const near = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) < 2 * 60 * 60 * 1000;
   // Oldest first, so the outbound flight of a round trip gets the hotel and car (they start on its arrival day).
   const byAge = [...bookings].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const trips = new Map<string, { hotel: MyHotelBooking | null; car: MyCarRental | null }>();
   for (const booking of byAge) {
     const landing = riyadhDay(booking.flight.arrivalTime);
     const hotel = hotels.find((h) => !usedHotels.has(h.id) && h.checkIn === landing && near(h.createdAt, booking.createdAt)) ?? null;
-    const car = cars.find((c) => !usedCars.has(c.id) && c.pickupDate === landing && near(c.createdAt, booking.createdAt)) ?? null;
+    const car = cars.find((c) => !usedCars.has(c.id) && c.pickupDate.slice(0, 10) === landing && near(c.createdAt, booking.createdAt)) ?? null;
     if (hotel) usedHotels.add(hotel.id);
     if (car) usedCars.add(car.id);
     trips.set(booking.id, { hotel, car });
   }
-  return { trips, otherHotels: hotels.filter((h) => !usedHotels.has(h.id)), otherCars: cars.filter((c) => !usedCars.has(c.id)) };
+  // Newest trip first; inside one trip (flights booked together) the outbound flight comes before the return.
+  const ordered: MyBooking[] = [];
+  for (const booking of [...byAge].reverse()) {
+    if (ordered.includes(booking)) continue;
+    const together = byAge.filter((other) => !ordered.includes(other) && Math.abs(Date.parse(other.createdAt) - Date.parse(booking.createdAt)) < 30 * 60 * 1000);
+    ordered.push(...together.sort((a, b) => a.flight.departureTime.localeCompare(b.flight.departureTime)));
+  }
+  return { ordered, trips, otherHotels: hotels.filter((h) => !usedHotels.has(h.id)), otherCars: cars.filter((c) => !usedCars.has(c.id)) };
 }
