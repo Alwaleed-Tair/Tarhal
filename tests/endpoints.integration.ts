@@ -327,3 +327,34 @@ process.env.PASSWORD_RESET_SECRET = saved; }
     }
   });
 });
+
+describe('cancelling and paying a trip part that has started or ended', () => {
+  it('a traveler cannot cancel a started part or pay an ended one; an admin still can cancel', async () => {
+    const { cancelBooking, payBooking, BookingError } = await import('../lib/bookings.ts');
+    const airline = await prisma.airline.findFirstOrThrow();
+    const hour = 60 * 60 * 1000, now = Date.now();
+    const flight = await prisma.flight.create({ data: { flightNumber: `PAST${now % 100000}`, airlineId: airline.id, from: 'RUH', to: 'JED', departureTime: new Date(now - hour), arrivalTime: new Date(now + hour), basePrice: 300 } });
+    const booking = await prisma.booking.create({ data: { userId, flightId: flight.id, basePrice: 300, totalPrice: 300 } });
+    const hotel = await prisma.hotel.findFirstOrThrow();
+    const car = await prisma.car.findFirstOrThrow();
+    const day = (offset: number) => new Date(new Date(now + 3 * hour + offset * 24 * hour).toISOString().slice(0, 10) + 'T00:00:00Z');
+    const stay = await prisma.hotelBooking.create({ data: { userId, hotelId: hotel.id, checkIn: day(-2), checkOut: day(-1), totalPrice: 100 } });
+    const rental = await prisma.carRental.create({ data: { userId, carId: car.id, pickupDate: new Date(now - hour), returnDate: new Date(now + 24 * hour), totalPrice: 100 } });
+    const code = async (run: Promise<unknown>) => { try { await run; return 'ok'; } catch (e) { assert.ok(e instanceof BookingError); return (e as InstanceType<typeof BookingError>).code; } };
+
+    assert.equal(await code(cancelBooking('flight', booking.id, userId)), 'ALREADY_STARTED');
+    assert.equal(await code(payBooking('flight', booking.id, userId)), 'ALREADY_OVER');
+    assert.equal(await code(cancelBooking('hotel', stay.id, userId)), 'ALREADY_STARTED');
+    assert.equal(await code(payBooking('hotel', stay.id, userId)), 'ALREADY_OVER');
+    // The car is out now: it cannot be cancelled, but it can still be paid until it is returned.
+    assert.equal(await code(cancelBooking('car', rental.id, userId)), 'ALREADY_STARTED');
+    assert.equal(await code(payBooking('car', rental.id, userId)), 'ok');
+    // Admin (no owner): still allowed to cancel.
+    assert.equal(await code(cancelBooking('flight', booking.id)), 'ok');
+
+    await prisma.booking.delete({ where: { id: booking.id } });
+    await prisma.flight.delete({ where: { id: flight.id } });
+    await prisma.hotelBooking.delete({ where: { id: stay.id } });
+    await prisma.carRental.delete({ where: { id: rental.id } });
+  });
+});

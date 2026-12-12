@@ -84,7 +84,7 @@ export const passengerEn = {
   tpResultsEyebrow: 'FLIGHT OPTIONS', tpResultsTitle: 'A few ways to get there.', tpCloseResults: 'Close flight results',
   tpSearching: 'Searching flights…', tpNoFlights: 'No flights on this day. Try another date or route.',
   tpNonstop: 'Nonstop', tpDuration: '{h}h {m}m', tpFromPrice: 'FROM, PER SEAT', tpSeatsLeft: '{count} seats left',
-  tpSelect: 'Select', tpNotEnoughSeats: 'Not enough seats',
+  tpSelect: 'Select', tpNotEnoughSeats: 'Not enough seats', tpTooSoonAfterArrival: 'Too soon after you land', tpNoHotelNights: 'You fly back the same day, so there is no night to book a hotel for.', tpErrAlreadyStarted: 'This part of the trip has already started, so it can no longer be cancelled.',
   // Seat step
   tpSeatKicker: 'YOUR PLACE ON THE FLIGHT', tpSeatTitle: 'Choose your seat.', tpSeatIntro: 'Optional: pick free {cabin} seats, or let us choose for you.',
   tpLoadingSeats: 'Loading the seat map…', tpFrontOfCabin: 'FRONT OF CABIN', tpSeatLegend: 'Seat availability legend',
@@ -288,7 +288,7 @@ export const passengerAr: Record<keyof typeof passengerEn, string> = {
   tpResultsEyebrow: 'خيارات الرحلات', tpResultsTitle: 'كم طريقة توصلك.', tpCloseResults: 'إغلاق نتائج الرحلات',
   tpSearching: 'ندوّر لك على رحلات…', tpNoFlights: 'ما فيه رحلات هاليوم. جرّب تاريخ أو مسار ثاني.',
   tpNonstop: 'مباشرة', tpDuration: '{h} س {m} د', tpFromPrice: 'ابتداءً من، للمقعد', tpSeatsLeft: 'متبقٍ {count} مقاعد',
-  tpSelect: 'اختيار', tpNotEnoughSeats: 'المقاعد لا تكفي',
+  tpSelect: 'اختيار', tpNotEnoughSeats: 'المقاعد لا تكفي', tpTooSoonAfterArrival: 'قريبة جداً من وقت وصولك', tpNoHotelNights: 'رحلة عودتك في نفس اليوم، فما فيه ليلة تحتاج لها فندق.', tpErrAlreadyStarted: 'هذا الجزء من الرحلة بدأ، فما يمكن إلغاؤه الحين.',
   tpSeatKicker: 'مكانك على متن الطائرة', tpSeatTitle: 'اختر مقعدك.', tpSeatIntro: 'اختياري: اختر من مقاعد {cabin} المتاحة، أو خلّنا نختار لك.',
   tpLoadingSeats: 'نحمّل خريطة المقاعد…', tpFrontOfCabin: 'مقدمة المقصورة', tpSeatLegend: 'دليل توفر المقاعد',
   tpSeatAvailable: 'متاح', tpSeatTaken: 'محجوز', tpSeatTakenOrOther: 'محجوز أو درجة أخرى', tpSeatSelected: 'مختار', tpChooseSeats: 'اختيار المقاعد',

@@ -89,6 +89,15 @@ async function main() {
   check(`Search ${FROM}->${TO} on ${DATE} returns a flight`, search.status === 200 && flight, `status ${search.status} ${JSON.stringify(search.json)}`);
   if (!flight) return;
   check('Search result includes airline, seat count and lowest price', flight.airline?.iataCode && flight.availableSeatsCount > 0 && flight.lowestPrice > 0);
+  const ten = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&passengers=10`);
+  check('Search accepts 10 passengers (the booking limit)', ten.status === 200, `status ${ten.status} ${JSON.stringify(ten.json)}`);
+  const eleven = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&passengers=11`);
+  check('Search refuses 11 passengers (400)', eleven.status === 400, `status ${eleven.status}`);
+  const first = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&ticketClass=FIRST`);
+  const firstSame = first.json?.data?.find((f) => f.id === flight.id);
+  check('Search with ticketClass counts only seats of that class', first.status === 200 && (!firstSame || firstSame.availableSeatsCount < flight.availableSeatsCount), `status ${first.status} ${firstSame?.availableSeatsCount} vs ${flight.availableSeatsCount}`);
+  const badClass = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&ticketClass=LUXURY`);
+  check('Search refuses an unknown ticketClass (400)', badClass.status === 400, `status ${badClass.status}`);
   const details = await anon.get(`/api/flights/${flight.id}`);
   const seat = seatsOf(details.json?.data).find((s) => s.status === 'AVAILABLE');
   check('Flight details include the seat map', details.status === 200 && seat, `status ${details.status}`);

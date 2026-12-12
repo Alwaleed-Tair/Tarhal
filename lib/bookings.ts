@@ -17,14 +17,40 @@ export class BookingError extends Error {
 const notFound = () => new BookingError(404, 'BOOKING_NOT_FOUND', 'Booking not found');
 
 type Tx = Prisma.TransactionClient;
-type Row = { id: string; userId: string; isActive: boolean; paymentStatus: PaymentStatus };
+type Row = { id: string; userId: string; isActive: boolean; paymentStatus: PaymentStatus; startsAt: Date; endsAt: Date };
 
+const HOUR_MS = 60 * 60 * 1000;
+/** Hotel days are stored as midnight UTC of the Riyadh day; check-in is at 14:00 and check-out at 12:00 Riyadh time (UTC+3). */
+const riyadhHour = (day: Date, hour: number) => new Date(day.getTime() + (hour - 3) * HOUR_MS);
+
+/**
+ * The booking with when it starts and ends: the flight's departure (both), the hotel's check-in and check-out times,
+ * or the car's pickup and return.
+ */
 async function findRow(tx: Tx, type: BookingType, id: string): Promise<Row | null> {
   const select = { id: true, userId: true, isActive: true, paymentStatus: true } as const;
-  if (type === 'flight') return tx.booking.findUnique({ where: { id }, select });
-  if (type === 'hotel') return tx.hotelBooking.findUnique({ where: { id }, select });
-  return tx.carRental.findUnique({ where: { id }, select });
+  if (type === 'flight') {
+    const row = await tx.booking.findUnique({ where: { id }, select: { ...select, flight: { select: { departureTime: true } } } });
+    return row && { id: row.id, userId: row.userId, isActive: row.isActive, paymentStatus: row.paymentStatus, startsAt: row.flight.departureTime, endsAt: row.flight.departureTime };
+  }
+  if (type === 'hotel') {
+    const row = await tx.hotelBooking.findUnique({ where: { id }, select: { ...select, checkIn: true, checkOut: true } });
+    return row && { id: row.id, userId: row.userId, isActive: row.isActive, paymentStatus: row.paymentStatus, startsAt: riyadhHour(row.checkIn, 14), endsAt: riyadhHour(row.checkOut, 12) };
+  }
+  const row = await tx.carRental.findUnique({ where: { id }, select: { ...select, pickupDate: true, returnDate: true } });
+  return row && { id: row.id, userId: row.userId, isActive: row.isActive, paymentStatus: row.paymentStatus, startsAt: row.pickupDate, endsAt: row.returnDate };
 }
+
+const STARTED: Record<BookingType, string> = {
+  flight: 'This flight has already left',
+  hotel: 'This hotel stay has already started',
+  car: 'This car rental has already started',
+};
+const ENDED: Record<BookingType, string> = {
+  flight: 'This flight has already left',
+  hotel: 'This hotel stay is over',
+  car: 'This car rental is over',
+};
 
 async function updateRow(tx: Tx, type: BookingType, id: string, data: { isActive?: boolean; paymentStatus?: PaymentStatus }) {
   if (type === 'flight') return tx.booking.update({ where: { id }, data });
@@ -34,13 +60,16 @@ async function updateRow(tx: Tx, type: BookingType, id: string, data: { isActive
 
 /**
  * Cancels a booking of any type. A paid booking becomes REFUNDED (payments are simulated). Flight seats go back to AVAILABLE.
- * With `ownerId`, someone else's booking is reported as "not found" so ids cannot be probed. Without it (admin), any booking.
+ * With `ownerId`, someone else's booking is reported as "not found" so ids cannot be probed, and a part that has started
+ * (flight left, 14:00 on the check-in day, car pickup time) answers 409. Without it (admin), any booking.
  */
 export async function cancelBooking(type: BookingType, id: string, ownerId?: string) {
   return prisma.$transaction(async (tx) => {
     const row = await findRow(tx, type, id);
     if (!row || (ownerId && row.userId !== ownerId)) throw notFound();
     if (!row.isActive) throw new BookingError(409, 'ALREADY_CANCELED', 'Booking is already canceled');
+    // A traveler cannot cancel (and be refunded) once the trip part has started; an admin still can.
+    if (ownerId && row.startsAt <= new Date()) throw new BookingError(409, 'ALREADY_STARTED', `${STARTED[type]} and can no longer be cancelled`);
     const updated = await updateRow(tx, type, id, { isActive: false, ...(row.paymentStatus === 'PAID' && { paymentStatus: 'REFUNDED' as const }) });
     if (type === 'flight') {
       const travelers = await tx.bookingTraveler.findMany({ where: { bookingId: id }, select: { seatId: true } });
@@ -64,6 +93,8 @@ export async function payBooking(type: BookingType, id: string, ownerId?: string
     if (!row.isActive) throw new BookingError(409, 'BOOKING_CANCELED', 'A cancelled booking cannot be paid');
     if (row.paymentStatus === 'PAID') throw new BookingError(409, 'ALREADY_PAID', 'Booking is already paid');
     if (row.paymentStatus === 'REFUNDED') throw new BookingError(409, 'BOOKING_REFUNDED', 'A refunded booking cannot be paid again');
+    // Paying is possible until the part is over (a hotel booked for tonight can still be paid after 14:00).
+    if (ownerId && row.endsAt <= new Date()) throw new BookingError(409, 'ALREADY_OVER', `${ENDED[type]} and can no longer be paid`);
     return updateRow(tx, type, id, { paymentStatus: 'PAID' });
   });
 }
@@ -75,7 +106,7 @@ export function bookingErrorResponse(error: unknown, fallback: string) {
 }
 
 /**
- * Cancels a flight booking owned by the logged-in user and releases its seats.
+ * Cancels a booking owned by the logged-in user (flight seats are released).
  * Used by POST /api/bookings/[id]/cancel, /api/hotel-bookings/[id]/cancel and /api/car-rentals/[id]/cancel.
  */
 export async function cancelBookingForCurrentUser(bookingId: string, type: BookingType = 'flight') {

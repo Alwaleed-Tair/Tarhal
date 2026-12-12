@@ -28,6 +28,11 @@ export async function POST(
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      // A flight that has already left cannot be held.
+      const flight = await tx.flight.findUnique({ where: { id: flightId }, select: { departureTime: true } });
+      if (!flight) throw new Error('SEAT_NOT_FOUND');
+      if (flight.departureTime <= new Date()) throw new Error('FLIGHT_DEPARTED');
+
       // 0. Holds that have run out are free again for everyone.
       await releaseExpiredHolds(tx, [flightId]);
 
@@ -95,6 +100,9 @@ export async function POST(
         { success: false, error: 'One or more seats are already taken', code: 'SEAT_UNAVAILABLE' },
         { status: 409 }
       );
+    }
+    if (err.message === 'FLIGHT_DEPARTED') {
+      return NextResponse.json({ success: false, error: 'This flight has already left', code: 'FLIGHT_DEPARTED' }, { status: 409 });
     }
     if (err.message === 'SEAT_NOT_FOUND') {
       return NextResponse.json(

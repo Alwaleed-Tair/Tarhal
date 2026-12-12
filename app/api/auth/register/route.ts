@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   try {
     const user = await prisma.user.create({ data: {
       name: (body.name as string).trim(), email: (body.email as string).toLowerCase(),
-      phoneNumber: body.phone as string, password: await hashPassword(body.password as string),
+      phoneNumber: (body.phone as string).replace(/[\s-]/g, ''), password: await hashPassword(body.password as string),
       dateOfBirth: new Date(body.dateOfBirth as string),
     }, select: { id: true, name: true, email: true, role: true } });
     return authResponse({ success: true, user }, 201);

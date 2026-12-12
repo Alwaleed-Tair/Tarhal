@@ -8,7 +8,7 @@ import { Money } from '@/components/money';
 import { routes } from '@/config/routes';
 import { useFormat, useT } from '@/i18n/use-i18n';
 import type { TranslationKey } from '@/i18n/translations';
-import { httpStatus } from '@/services/api';
+import { errorCode, httpStatus } from '@/services/api';
 import { bookingService, type MyBooking } from '@/services/bookingService';
 import { tripService, type BookingKind, type MyCarRental, type MyHotelBooking } from '@/services/tripService';
 import { logout } from '@/store/authStore';
@@ -24,7 +24,18 @@ const Arrow = ({ size }: { size: number }) => <ArrowRight className="rtl:-scale-
 const CLASS_KEY: Record<string, TranslationKey> = { ECONOMY: 'ticketECONOMY', BUSINESS: 'ticketBUSINESS', FIRST: 'ticketFIRST' };
 const nights = (a: string, b: string) => Math.max(1, Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000));
 
-type Part = { kind: BookingKind; id: string; active: boolean; paymentStatus: string; totalPrice: number };
+/** over: the part has ended (flight left, check-out, car returned), so it can no longer be paid. */
+type Part = { kind: BookingKind; id: string; active: boolean; paymentStatus: string; totalPrice: number; over?: boolean };
+
+const HOUR = 60 * 60 * 1000;
+/** A Riyadh day "YYYY-MM-DD" or time "YYYY-MM-DDTHH:mm" as a timestamp (UTC+3), plus some hours. */
+const riyadhAt = (local: string, hours = 0) => Date.parse(`${local.length === 10 ? `${local}T00:00` : local.slice(0, 16)}:00+03:00`) + hours * HOUR;
+/** Same times as the server: hotel check-in 14:00 and check-out 12:00 Riyadh time; a car from pickup to return. */
+const hotelStarted = (h: MyHotelBooking) => riyadhAt(h.checkIn, 14) <= Date.now();
+const hotelOver = (h: MyHotelBooking) => riyadhAt(h.checkOut, 12) <= Date.now();
+const carStarted = (c: MyCarRental) => riyadhAt(c.pickupDate) <= Date.now();
+const carOver = (c: MyCarRental) => riyadhAt(c.returnDate) <= Date.now();
+const asPart = (item: MyHotelBooking | MyCarRental): Part => ({ ...item, over: item.kind === 'hotel' ? hotelOver(item) : carOver(item) });
 
 function statusKey(part: Part, departed = false): TranslationKey {
   if (!part.active) return part.paymentStatus === 'REFUNDED' ? 'tpRefunded' : 'cancelled';
@@ -48,7 +59,7 @@ function CancelPart({ part, label, onDone }: { part: Part; label: TranslationKey
       onDone();
     } catch (err) {
       if (httpStatus(err) === 401) { logout(); return; }
-      setError(errorKey(err, 'tpErrCancel409'));
+      setError(errorCode(err) === 'ALREADY_STARTED' ? 'tpErrAlreadyStarted' : errorKey(err, 'tpErrCancel409'));
       setBusy(false);
     }
   };
@@ -73,7 +84,7 @@ function PayParts({ parts, onDone }: { parts: Part[]; onDone: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const due = parts.filter((p) => p.active && p.paymentStatus === 'PENDING');
+  const due = parts.filter((p) => p.active && p.paymentStatus === 'PENDING' && !p.over);
   if (!due.length) return null;
   const pay = async () => {
     setBusy(true);
@@ -110,7 +121,7 @@ function HotelSection({ hotel, onChanged }: { hotel: MyHotelBooking | null; onCh
           <strong>{hotel.hotel.name}</strong>
           <span className="booking-service-detail">{cityLabel(t, hotel.hotel.city)} · {format.dayMonth(hotel.checkIn)} <DirArrow /> {format.dayMonth(hotel.checkOut)} · {t(nights(hotel.checkIn, hotel.checkOut) === 1 ? 'tpNight1' : 'tpNights', { count: format.number(nights(hotel.checkIn, hotel.checkOut)) })}</span>
           <span className="booking-service-detail"><Money sar={hotel.totalPrice} /> · <span className={`booking-part-status${hotel.active ? '' : ' booking-status-cancelled'}`}>{t(statusKey(hotel))}</span></span>
-          {hotel.active && <CancelPart part={hotel} label="tpCancelHotel" onDone={onChanged} />}
+          {hotel.active && !hotelStarted(hotel) && <CancelPart part={hotel} label="tpCancelHotel" onDone={onChanged} />}
         </>
       ) : <strong className="booking-muted">{t('tpNoHotelInTrip')}</strong>}
     </section>
@@ -129,7 +140,7 @@ function CarSection({ car, onChanged }: { car: MyCarRental | null; onChanged: ()
           <strong dir="auto">{car.car.make} {car.car.model} {car.car.year ? format.year(car.car.year) : ''}</strong>
           <span className="booking-service-detail">{cityLabel(t, car.car.city)} · <bdi dir="ltr">{carWhen(format, car.pickupDate)}</bdi> <DirArrow /> <bdi dir="ltr">{carWhen(format, car.returnDate)}</bdi></span>
           <span className="booking-service-detail"><Money sar={car.totalPrice} /> · <span className={`booking-part-status${car.active ? '' : ' booking-status-cancelled'}`}>{t(statusKey(car))}</span></span>
-          {car.active && <CancelPart part={car} label="tpCancelCar" onDone={onChanged} />}
+          {car.active && !carStarted(car) && <CancelPart part={car} label="tpCancelCar" onDone={onChanged} />}
         </>
       ) : <strong className="booking-muted">{t('tpNoCarInTrip')}</strong>}
     </section>
@@ -142,7 +153,7 @@ function BookingCard({ booking, index, hotel, car, onChanged }: { booking: MyBoo
   const { language } = useDemoState().settings;
   const [showPass, setShowPass] = useState(false);
   const { flight } = booking;
-  const part: Part = { kind: 'flight', id: booking.id, active: booking.active, paymentStatus: booking.paymentStatus, totalPrice: booking.totalPrice };
+  const part: Part = { kind: 'flight', id: booking.id, active: booking.active, paymentStatus: booking.paymentStatus, totalPrice: booking.totalPrice, over: Date.parse(booking.flight.departureTime) <= Date.now() };
   const seats = booking.travelers.map((traveler) => traveler.seatCode).filter(Boolean);
   const classes = [...new Set(booking.travelers.map((traveler) => traveler.ticketClass).filter(Boolean))].map((c) => (CLASS_KEY[c] ? t(CLASS_KEY[c]) : c)).join(' · ');
   const departed = Date.parse(flight.departureTime) <= Date.now();
@@ -190,7 +201,7 @@ function BookingCard({ booking, index, hotel, car, onChanged }: { booking: MyBoo
         <span>{t('tpReference')}: <bdi dir="ltr" title={booking.id}>{bookingReference(booking.id)}</bdi></span>
       </footer>
 
-      <PayParts parts={[part, ...(hotel ? [hotel] : []), ...(car ? [car] : [])]} onDone={onChanged} />
+      <PayParts parts={[part, ...(hotel ? [asPart(hotel)] : []), ...(car ? [asPart(car)] : [])]} onDone={onChanged} />
 
       {hasPass && (
         <div className="booking-pass-row">
@@ -229,7 +240,7 @@ function StayCard({ hotel, car, onChanged }: { hotel?: MyHotelBooking; car?: MyC
         <span><Clock3 size={14} aria-hidden="true" />{t('tpBookedOn', { date: format.date(riyadhDay(item.createdAt)) })}</span>
         <span>{t('tpReference')}: <bdi dir="ltr" title={item.id}>{bookingReference(item.id)}</bdi></span>
       </footer>
-      <PayParts parts={[item]} onDone={onChanged} />
+      <PayParts parts={[asPart(item)]} onDone={onChanged} />
     </article>
   );
 }

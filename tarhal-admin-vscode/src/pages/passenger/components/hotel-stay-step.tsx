@@ -88,6 +88,27 @@ export default function HotelStayStep({ cities, firstDay, lastDay, guests, initi
     onComplete({ hotelId: String(chosen.apiId), city, name: chosen.id, rating: chosen.rating ?? 0, nightlyRate: chosen.price, nights: stayNights, checkIn, checkOut, guests, imageUrl: chosen.imageUrl });
   };
 
+  // Same-day round trip: no night at the destination, so no hotel to book.
+  if (lastDay && lastDay <= firstDay) {
+    return (
+      <section className="step-panel hotel-step" aria-labelledby="hotel-step-title" data-testid="panel-hotel-selection">
+        <div className="step-heading">
+          <div>
+            <p className="step-kicker"><span className="step-kicker-mark"><BedDouble size={15} /></span>{t('tpHotelKicker')}</p>
+            <h2 id="hotel-step-title">{t('tpHotelTitle', { city: place })}</h2>
+            <p className="step-intro" data-testid="text-no-hotel-nights">{t('tpNoHotelNights')}</p>
+          </div>
+        </div>
+        <div className="step-actions">
+          <button className="back-button" type="button" onClick={onBack}><ArrowLeft className="rtl:-scale-x-100" size={17} /> {t('tpBackToTravelers')}</button>
+          <button className="search-button car-continue" type="button" onClick={onSkip} data-testid="button-skip-hotel">
+            <span>{t('tpContinueCar')}</span><ArrowRight className="rtl:-scale-x-100" size={20} />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="step-panel hotel-step" aria-labelledby="hotel-step-title" data-testid="panel-hotel-selection">
       <div className="step-heading">

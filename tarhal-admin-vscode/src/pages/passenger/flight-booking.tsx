@@ -6,7 +6,7 @@ import { Money } from '@/components/money';
 import { routes } from '@/config/routes';
 import { useFormat, useT } from '@/i18n/use-i18n';
 import type { TranslationKey } from '@/i18n/translations';
-import { httpStatus } from '@/services/api';
+import { errorCode, httpStatus } from '@/services/api';
 import { bookingService } from '@/services/bookingService';
 import { flightService, type FlightOption, type TicketClass } from '@/services/flightService';
 import { tripService } from '@/services/tripService';
@@ -32,6 +32,8 @@ type TripType = 'oneWay' | 'roundTrip' | 'multiCity';
 type Search = { from: TripCity; to: TripCity; departure: string; returnDate: string | null; passengers: number; party: Party; cabinClass: TicketClass };
 type Results = { status: 'loading' } | { status: 'error'; message: TranslationKey } | { status: 'ready'; outbound: FlightOption[]; back: FlightOption[] | null };
 /** What survives the trip to the login page and back (sessionStorage): the search and the chosen flights. */
+/** Shortest stay at the destination on a same-day round trip. */
+const MIN_TURNAROUND_MS = 2 * 60 * 60 * 1000;
 type Draft = { search: Search; flight: FlightOption; returnFlight: FlightOption | null };
 
 const modes: { id: 'flight' | 'seat' | 'hotel' | 'car'; icon: typeof Plane; label: TranslationKey; badge?: TranslationKey }[] = [
@@ -165,7 +167,7 @@ export default function FlightBooking() {
     try {
       const found = await flightService.search({
         from: AIRPORT[details.from], to: AIRPORT[details.to], date: details.departure,
-        returnDate: details.returnDate ?? undefined, passengers: details.passengers,
+        returnDate: details.returnDate ?? undefined, passengers: details.passengers, ticketClass: details.cabinClass,
       });
       const byTime = (list: FlightOption[]) => list.sort((a, b) => a.departureTime.localeCompare(b.departureTime));
       setResults({ status: 'ready', outbound: byTime(found.outbound), back: found.returnFlights ? byTime(found.returnFlights) : null });
@@ -363,7 +365,7 @@ export default function FlightBooking() {
         await tripService.pay(item.kind, item.id);
         return { ...item, paid: true };
       } catch (error) {
-        if (httpStatus(error) === 409) return { ...item, paid: true }; // already paid in another tab
+        if (errorCode(error) === 'ALREADY_PAID') return { ...item, paid: true }; // already paid in another tab
         problem = errorKey(error);
         return item;
       }
@@ -409,7 +411,8 @@ export default function FlightBooking() {
     ...(roundTrip && returnFlight ? servedCities(search.from).map((city) => ({
       city, when: 'home' as const, earliest: ceilHalfHour(addMinutes(riyadhDateTime(returnFlight.arrivalTime), 30)), latest: null,
     })) : []),
-  ] : [];
+  // A visit too short to pick a car up and return it in time offers no car there.
+  ].filter((place) => !place.latest || place.latest > place.earliest) : [];
   const sortedResults = results?.status === 'ready' ? (resultsPhase === 'outbound' ? results.outbound : results.back ?? []) : [];
   // The assistant's flight first.
   const resultList = suggestedId && resultsPhase === 'outbound' ? [...sortedResults].sort((a, b) => Number(b.id === suggestedId) - Number(a.id === suggestedId)) : sortedResults;
@@ -646,6 +649,8 @@ export default function FlightBooking() {
                 )}
                 {results?.status === 'ready' && resultList.map((option) => {
                   const enough = option.availableSeats >= search.passengers;
+                  // Same-day round trip: the flight back must leave at least 2 hours after the outbound flight lands.
+                  const tooSoon = resultsPhase === 'return' && !!flight && Date.parse(option.departureTime) < Date.parse(flight.arrivalTime) + MIN_TURNAROUND_MS;
                   return (
                     <article className={`flight-result-card${option.id === suggestedId ? ' is-suggested' : ''}`} key={option.id} data-testid={`flight-${option.flightNumber}`}>
                       {option.id === suggestedId && <span className="flight-suggested-tag"><Sparkles size={12} aria-hidden="true" /> {t('tpSuggestedByAssistant')}</span>}
@@ -662,8 +667,8 @@ export default function FlightBooking() {
                         <small>{t('tpFromPrice')}</small>
                         <strong>{option.lowestPrice === null ? '—' : <Money sar={option.lowestPrice} />}</strong>
                         <span>{t('tpSeatsLeft', { count: format.number(option.availableSeats) })}</span>
-                        <button className="flight-select-button" type="button" disabled={!enough} onClick={() => chooseFlight(option)} data-testid={`button-select-flight-${option.flightNumber}`}>
-                          {enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
+                        <button className="flight-select-button" type="button" disabled={!enough || tooSoon} onClick={() => chooseFlight(option)} data-testid={`button-select-flight-${option.flightNumber}`}>
+                          {tooSoon ? t('tpTooSoonAfterArrival') : enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
                         </button>
                       </div>
                     </article>
