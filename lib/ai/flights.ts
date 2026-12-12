@@ -35,6 +35,9 @@ export async function findFlights(from: string, to: string, date: string): Promi
   });
 }
 
+// Riyadh local time for the model (UTC+3, no DST). The ISO UTC string made it quote 04:00 for a 07:00 flight.
+const riyadhTime = (iso: string) => new Date(new Date(iso).getTime() + 3 * 60 * 60 * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' (Riyadh time)';
+
 // Tool the model can call. Cards are collected so the route can return them next to the text.
 export function flightTool(cards: FlightCard[]) {
   return {
@@ -47,11 +50,12 @@ export function flightTool(cards: FlightCard[]) {
       }),
       execute: async ({ from, to, date }) => {
         if (Number.isNaN(new Date(date).getTime())) return { error: 'Invalid date' };
-        if (date < new Date().toISOString().slice(0, 10)) return { error: 'Cannot search past dates' };
+        // Today in Riyadh (UTC+3): between midnight and 03:00 the UTC date is still yesterday.
+        if (date < new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10)) return { error: 'Cannot search past dates' };
         try {
           const found = await findFlights(from, to, date);
           cards.push(...found);
-          return { count: found.length, flights: found.map((f) => ({ flightNumber: f.flightNumber, airline: f.airline, departs: f.departureTime, lowestPriceSAR: f.lowestPrice, seatsLeft: f.availableSeats })) };
+          return { count: found.length, flights: found.map((f) => ({ flightNumber: f.flightNumber, airline: f.airline, departs: riyadhTime(f.departureTime), arrives: riyadhTime(f.arrivalTime), lowestPriceSAR: f.lowestPrice, seatsLeft: f.availableSeats })) };
         } catch (e) { console.error('[ai] searchFlights failed:', e instanceof Error ? e.message.split('\n').pop() : e); return { error: 'Flight search is unavailable right now' }; }
       },
     }),

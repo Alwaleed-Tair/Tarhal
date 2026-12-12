@@ -1,3 +1,4 @@
+import { isoToRiyadhLocal } from '@/i18n/format';
 import { api, assertSuccess, assertWrite, num, pick, str, toList, type Envelope, type Raw } from '@/services/api';
 
 /**
@@ -19,6 +20,8 @@ export type Profile = { id: string; name: string; email: string; phoneNumber: st
 
 const asRaw = (v: unknown): Raw => (v && typeof v === 'object' ? (v as Raw) : {});
 const day = (v: unknown) => str(v).slice(0, 10);
+/** Car times: a day-only rental is stored at midnight UTC ("YYYY-MM-DD"); a timed one becomes Riyadh time "YYYY-MM-DDTHH:mm". */
+const carTime = (v: unknown) => (str(v).includes('T00:00:00') || !str(v) ? day(v) : isoToRiyadhLocal(str(v)).slice(0, 16));
 
 const toHotelBooking = (r: Raw): MyHotelBooking => {
   const h = asRaw(r.hotel);
@@ -31,7 +34,7 @@ const toHotelBooking = (r: Raw): MyHotelBooking => {
 const toCarRental = (r: Raw): MyCarRental => {
   const c = asRaw(r.car);
   return {
-    kind: 'car', id: str(r.id), createdAt: str(r.createdAt), pickupDate: day(r.pickupDate), returnDate: day(r.returnDate), withInsurance: r.withInsurance === true,
+    kind: 'car', id: str(r.id), createdAt: str(r.createdAt), pickupDate: carTime(r.pickupDate), returnDate: carTime(r.returnDate), withInsurance: r.withInsurance === true,
     totalPrice: num(r.totalPrice), paymentStatus: str(r.paymentStatus, 'PENDING'), active: r.isActive !== false,
     car: { id: str(c.id), make: str(c.make), model: str(c.model), year: num(c.year), city: str(c.city), category: str(c.category), imageUrl: str(c.imageUrl) },
   };

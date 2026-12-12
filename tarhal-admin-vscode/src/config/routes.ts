@@ -14,6 +14,8 @@ export const routes = {
     profile: '/profile',
     guide: '/travel-guide',
     city: (slug: string) => `/travel-guide/${slug}`,
+    /** Demo e-ticket of one flight booking (the boarding pass QR code opens it). */
+    ticket: (id: string) => `/ticket/${id}`,
   },
   admin: {
     dashboard: '/dashboard',

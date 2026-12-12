@@ -13,6 +13,10 @@
 const nextConfig = {
   async rewrites() {
     return {
+      // Catalog photos are stored as /images/... (seed data, admin forms) and live in the React app's
+      // public folder, which is served under /_site/. Without this, /images/* fell through to index.html
+      // in production and every hotel, car and city photo showed as an empty placeholder.
+      afterFiles: [{ source: '/images/:path*', destination: '/_site/images/:path*' }],
       // Checked after API routes and public files, so /api/* and real assets win.
       fallback: [{ source: '/:path((?!api/|_next/).*)', destination: '/_site/index.html' }],
     };

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { StayError, stayRange } from './stays.ts';
+import { StayError, rentalRange } from './stays.ts';
 
 export class FilterError extends Error {}
 
@@ -88,7 +88,7 @@ function freeForDays(params: URLSearchParams): Prisma.CarWhereInput {
   if (pickup === undefined && back === undefined) return {};
   if (pickup === undefined || back === undefined) throw new FilterError('pickupDate and returnDate must be sent together');
   try {
-    const { start, end } = stayRange(pickup, back, ['pickupDate', 'returnDate']);
+    const { start, end } = rentalRange(pickup, back);
     return { rentals: { none: { isActive: true, pickupDate: { lt: end }, returnDate: { gt: start } } } };
   } catch (error) {
     if (error instanceof StayError) throw new FilterError(error.message);

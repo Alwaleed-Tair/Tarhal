@@ -10,6 +10,7 @@ import { forceWebSearch } from '../../../../lib/ai/policy.ts';
 import { webSearchEnabled, webTool, type WebSource } from '../../../../lib/ai/web.ts';
 import { aiRequester, aiTimeoutMs, isTimeout, logAiUsage, takeAiRequest, tooManyRequests } from '../../../../lib/ai/limits.ts';
 import { getCurrentUser } from '../../../../lib/auth.ts';
+import { riyadhToday } from '../../../../lib/stays.ts';
 
 const headers = { 'Cache-Control': 'no-store' };
 
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
   const run = (force: boolean) => generateText({
       model: chatModel(),
       abortSignal,
-      system: systemPrompt(new Date().toISOString().slice(0, 10)),
+      system: systemPrompt(riyadhToday()),
       messages,
       tools: { ...flightTool(flights), ...catalogTools(hotels, cars), ...(webSearchEnabled() ? webTool(sources) : {}) },
       stopWhen: isStepCount(4),
@@ -73,3 +74,6 @@ export async function POST(request: Request) {
     return fail('AI_UNAVAILABLE', 'The assistant could not answer right now. Please try again.', 502);
   }
 }
+
+// Vercel: the assistant may take up to 30 s (TARHAL_AI_TIMEOUT_MS) plus a web search; allow 60 s.
+export const maxDuration = 60;

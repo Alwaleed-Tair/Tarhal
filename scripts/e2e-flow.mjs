@@ -8,10 +8,22 @@
 
 const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'admin@tarhal.com';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'hashed_password_123';
+// The seed takes the admin password from SEED_ADMIN_PASSWORD, so the same variable works here.
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD || 'hashed_password_123';
 const FROM = process.env.E2E_FROM || 'RUH';
 const TO = process.env.E2E_TO || 'JED';
-const DATE = process.env.E2E_DATE || '2027-01-10';
+// The seed creates flights from 10 days after it runs, so a fixed date goes stale. Without E2E_DATE the
+// script searches the next 60 days (Riyadh time) for the first day that has a FROM->TO flight.
+let DATE = process.env.E2E_DATE || '';
+async function firstFlightDate(client) {
+  const riyadhToday = new Date(Date.now() + 3 * 60 * 60 * 1000);
+  for (let d = 0; d < 60; d++) {
+    const day = new Date(riyadhToday.getTime() + d * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const r = await client.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${day}`);
+    if (r.status === 200 && Array.isArray(r.json?.data) && r.json.data.length) return day;
+  }
+  return '';
+}
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -71,11 +83,21 @@ async function main() {
   check('Second traveler can log in', b.login.status === 200 && b.c.cookie, `status ${b.login.status}`);
 
   // Search and flight details
+  if (!DATE) DATE = await firstFlightDate(anon);
   const search = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}`);
   const flight = search.json?.data?.[0];
   check(`Search ${FROM}->${TO} on ${DATE} returns a flight`, search.status === 200 && flight, `status ${search.status} ${JSON.stringify(search.json)}`);
   if (!flight) return;
   check('Search result includes airline, seat count and lowest price', flight.airline?.iataCode && flight.availableSeatsCount > 0 && flight.lowestPrice > 0);
+  const ten = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&passengers=10`);
+  check('Search accepts 10 passengers (the booking limit)', ten.status === 200, `status ${ten.status} ${JSON.stringify(ten.json)}`);
+  const eleven = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&passengers=11`);
+  check('Search refuses 11 passengers (400)', eleven.status === 400, `status ${eleven.status}`);
+  const first = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&ticketClass=FIRST`);
+  const firstSame = first.json?.data?.find((f) => f.id === flight.id);
+  check('Search with ticketClass counts only seats of that class', first.status === 200 && (!firstSame || firstSame.availableSeatsCount < flight.availableSeatsCount), `status ${first.status} ${firstSame?.availableSeatsCount} vs ${flight.availableSeatsCount}`);
+  const badClass = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}&ticketClass=LUXURY`);
+  check('Search refuses an unknown ticketClass (400)', badClass.status === 400, `status ${badClass.status}`);
   const details = await anon.get(`/api/flights/${flight.id}`);
   const seat = seatsOf(details.json?.data).find((s) => s.status === 'AVAILABLE');
   check('Flight details include the seat map', details.status === 200 && seat, `status ${details.status}`);
@@ -112,6 +134,30 @@ async function main() {
   const cancel = await a.c.post(cancelUrl);
   check('Owner can cancel the booking', cancel.status === 200, `status ${cancel.status}`);
   check('Cancelled seat is AVAILABLE again', await statusOf(anon, flight.id, seat.id) === 'AVAILABLE');
+
+  // A family without chosen seats: seats are given automatically, the infant sits on a lap.
+  const dep = new Date(Date.parse(flight.departureTime) + 3 * 3600_000);
+  const yearsBefore = (years, days = 0) => new Date(Date.UTC(dep.getUTCFullYear() - years, dep.getUTCMonth(), dep.getUTCDate() - days)).toISOString().slice(0, 10);
+  const family = [
+    { fullName: 'E2E Parent One', passportNumber: 'P1000001', dateOfBirth: yearsBefore(35) },
+    { fullName: 'E2E Child One', passportNumber: 'P1000002', dateOfBirth: yearsBefore(8) },
+    { fullName: 'E2E Infant One', passportNumber: 'P1000003', dateOfBirth: yearsBefore(1) },
+  ];
+  const fam = await a.c.post('/api/bookings', { flightId: flight.id, ticketClass: 'ECONOMY', travelers: family });
+  const famTravelers = fam.json?.data?.travelers ?? [];
+  const types = Object.fromEntries(famTravelers.map((x) => [x.fullName, x]));
+  check('A family books without choosing seats (201)', fam.status === 201, `status ${fam.status} ${JSON.stringify(fam.json)}`);
+  check('Adult and child get seats; the infant has none', types['E2E Parent One']?.seat?.seatCode && types['E2E Child One']?.seat?.seatCode && types['E2E Infant One'] && !types['E2E Infant One'].seatId);
+  check('Age groups come from the date of birth', types['E2E Parent One']?.passengerType === 'ADULT' && types['E2E Child One']?.passengerType === 'CHILD' && types['E2E Infant One']?.passengerType === 'INFANT');
+  const famExpected = Math.round((Number(flight.basePrice) * Number(types['E2E Parent One']?.seat?.priceMultiplier ?? 1) * 1.75 + Number(flight.basePrice) * 0.1) * 100) / 100;
+  check('Child pays 75% and infant 10%', Math.abs(Number(fam.json?.data?.totalPrice) - famExpected) < 0.02, `got ${fam.json?.data?.totalPrice}, expected ${famExpected}`);
+  if (fam.json?.data?.id) await a.c.post(cancelPath.replace('{id}', fam.json.data.id));
+  const kids = await a.c.post('/api/bookings', { flightId: flight.id, travelers: [family[1]] });
+  check('Children cannot fly without an adult (400)', kids.status === 400, `status ${kids.status}`);
+  const lap = await a.c.post('/api/bookings', { flightId: flight.id, travelers: [family[0], family[2], { ...family[2], fullName: 'E2E Infant Two' }] });
+  check('No more infants than adults (400)', lap.status === 400, `status ${lap.status}`);
+  const crowd = await a.c.post('/api/bookings', { flightId: flight.id, travelers: Array.from({ length: 11 }, (_, i) => ({ ...family[0], fullName: `E2E Adult ${i}` })) });
+  check('At most 10 travelers per booking (400)', crowd.status === 400, `status ${crowd.status}`);
 
   // Admin
   const travelerAdmin = await a.c.get('/api/admin/flights');

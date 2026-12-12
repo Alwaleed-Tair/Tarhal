@@ -7,17 +7,44 @@ import { httpStatus, isServerUnreachable } from '@/services/api';
  * the API stores flights with airport codes (RUH, JED...) and UTC times, and the pages show city names and Riyadh time.
  */
 
-/** Tariq's city list, in his order. */
-export const TRIP_CITIES = ['AlUla', 'Khobar', 'Abha', 'Al Baha', 'Riyadh', 'Dammam', 'Umluj', 'Taif', 'Jeddah'] as const;
+/**
+ * Cities you can fly to and from: only cities with an airport in the data (Khobar uses Dammam's airport, Umluj has none,
+ * so neither is offered as a flight city).
+ */
+export const TRIP_CITIES = ['Riyadh', 'Jeddah', 'Dammam', 'Madinah', 'Abha', 'Al Baha', 'Taif', 'AlUla'] as const;
 export type TripCity = (typeof TRIP_CITIES)[number];
 
-/**
- * Airport code of each city, as used by GET /api/flights/search. Khobar and Dammam share King Fahd airport (DMM),
- * which is why Tariq's picker never offers both. Umluj has no airport code here, so it cannot be searched yet.
- */
-export const AIRPORT: Record<TripCity, string | null> = {
-  AlUla: 'ULH', Khobar: 'DMM', Abha: 'AHB', 'Al Baha': 'ABT', Riyadh: 'RUH', Dammam: 'DMM', Umluj: null, Taif: 'TIF', Jeddah: 'JED',
+/** Airport code of each city, as used by GET /api/flights/search. */
+export const AIRPORT: Record<TripCity, string> = {
+  Riyadh: 'RUH', Jeddah: 'JED', Dammam: 'DMM', Madinah: 'MED', Abha: 'AHB', 'Al Baha': 'ABT', Taif: 'TIF', AlUla: 'ULH',
 };
+/** Airport code -> city of the trip. */
+export const AIRPORT_CITY: Record<string, TripCity> = Object.fromEntries(Object.entries(AIRPORT).map(([city, code]) => [code, city as TripCity]));
+
+/** Cities served by an airport city, for hotels and cars: King Fahd airport (DMM) serves Dammam and Khobar. */
+export const SERVED_CITIES: Record<string, string[]> = { Dammam: ['Dammam', 'Khobar'] };
+export const servedCities = (city: string) => SERVED_CITIES[city] ?? [city];
+
+/** Age groups, worked out on the day of the flight like the server: adult 12+, child 2-11, infant under 2 (on a lap, no seat). */
+export type PassengerType = 'ADULT' | 'CHILD' | 'INFANT';
+export type Party = { adults: number; children: number; infants: number };
+export const MAX_TRAVELERS = 10;
+export const partySize = (p: Party) => p.adults + p.children + p.infants;
+/** Travelers who take a seat (infants sit on a lap). */
+export const seatCount = (p: Party) => p.adults + p.children;
+/** The travelers in form order: adults, then children, then infants. */
+export const partyTypes = (p: Party): PassengerType[] => [...Array(p.adults).fill('ADULT'), ...Array(p.children).fill('CHILD'), ...Array(p.infants).fill('INFANT')];
+export function ageOn(birthDay: string, day: string): number {
+  const [by, bm, bd] = birthDay.split('-').map(Number);
+  const [y, m, d] = day.split('-').map(Number);
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+export function passengerTypeOn(birthDay: string, day: string): PassengerType {
+  const age = ageOn(birthDay, day);
+  return age < 2 ? 'INFANT' : age < 12 ? 'CHILD' : 'ADULT';
+}
+/** Share of the seat fare: child 75%; an infant pays 10% of the base price. Same as the server. */
+export const FARE_SHARE: Record<PassengerType, number> = { ADULT: 1, CHILD: 0.75, INFANT: 0.1 };
 
 const CITY_KEY: Record<string, TranslationKey> = {
   AlUla: 'tpCityAlUla', Khobar: 'tpCityKhobar', Abha: 'tpCityAbha', 'Al Baha': 'tpCityAlBaha', Riyadh: 'tpCityRiyadh',
@@ -34,7 +61,7 @@ const REGION_KEY: Record<string, TranslationKey> = {
 /** Region of a travel-guide city in the page language. */
 export const regionLabel = (t: (key: TranslationKey) => string, region: string) => (REGION_KEY[region] ? t(REGION_KEY[region]) : region);
 /** Airport code -> city, for flights that come back from the API. DMM is shown as Dammam. */
-const CODE_CITY: Record<string, string> = { ULH: 'AlUla', AHB: 'Abha', ABT: 'Al Baha', RUH: 'Riyadh', DMM: 'Dammam', TIF: 'Taif', JED: 'Jeddah', MED: 'Madinah' };
+const CODE_CITY: Record<string, string> = AIRPORT_CITY;
 
 /** City name in the page language. Unknown names and codes are shown as they are. */
 export function cityLabel(t: (key: TranslationKey) => string, nameOrCode: string): string {
@@ -44,6 +71,20 @@ export function cityLabel(t: (key: TranslationKey) => string, nameOrCode: string
 
 /** "2027-01-10T08:00:00.000Z" -> "11:00" in Riyadh time. */
 export const riyadhTime = (iso: string) => isoToRiyadhLocal(iso).slice(11, 16);
+/** "2027-01-10T08:00:00.000Z" -> "2027-01-10T11:00" (Riyadh time, for datetime-local inputs). */
+export const riyadhDateTime = (iso: string) => isoToRiyadhLocal(iso).slice(0, 16);
+/** "2027-01-10T11:00" (Riyadh) +/- minutes -> the same format. */
+export function addMinutes(local: string, minutes: number): string {
+  const ms = Date.parse(`${local}:00Z`) + minutes * 60_000;
+  return new Date(ms).toISOString().slice(0, 16);
+}
+/** Rounds a Riyadh time "YYYY-MM-DDTHH:mm" up to the next half hour. */
+export function ceilHalfHour(local: string): string {
+  const ms = Date.parse(`${local}:00Z`);
+  const step = 30 * 60_000;
+  return new Date(Math.ceil(ms / step) * step).toISOString().slice(0, 16);
+}
+
 /** "2027-01-10T22:30:00.000Z" -> "2027-01-11" (the Riyadh day). */
 export const riyadhDay = (iso: string) => isoToRiyadhLocal(iso).slice(0, 10);
 

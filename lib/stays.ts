@@ -54,3 +54,30 @@ export function guestCount(value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 10) throw new StayError('guests must be a whole number from 1 to 10', 'guests');
   return value;
 }
+
+/**
+ * Car rental period. Each end is a Riyadh day "YYYY-MM-DD" (midnight) or a Riyadh time "YYYY-MM-DDTHH:mm",
+ * so a rental can start when the flight lands and end before the flight home.
+ * Billed per started 24 hours (at least 1 day, at most 30). Returns UTC dates.
+ */
+export function rentalRange(startValue: unknown, endValue: unknown, now = new Date()) {
+  const parse = (value: unknown, field: string) => {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+      const day = parseDay(value.slice(0, 10), field);
+      const [h, m] = value.slice(11).split(':').map(Number);
+      if (h > 23 || m > 59) throw new StayError(`${field} has an invalid time`, field);
+      return new Date(day.getTime() + (h * 60 + m - 180) * 60_000);
+    }
+    return parseDay(value, field);
+  };
+  const start = parse(startValue, 'pickupDate');
+  const end = parse(endValue, 'returnDate');
+  const today = parseDay(riyadhToday(now), 'today');
+  // A pickup time must not be in the past; a day-only pickup may be today.
+  if (start < today || (typeof startValue === 'string' && startValue.includes('T') && start < now)) throw new StayError('pickupDate cannot be in the past', 'pickupDate');
+  if (start.getTime() - today.getTime() > MAX_DAYS_AHEAD * DAY_MS) throw new StayError(`pickupDate must be within ${MAX_DAYS_AHEAD} days`, 'pickupDate');
+  if (end <= start) throw new StayError('returnDate must be after pickupDate', 'returnDate');
+  const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / DAY_MS));
+  if (days > MAX_NIGHTS) throw new StayError(`A rental can be at most ${MAX_NIGHTS} days`, 'returnDate');
+  return { start, end, nights: days };
+}

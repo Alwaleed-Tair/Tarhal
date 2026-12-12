@@ -19,7 +19,8 @@ export const oldEnoughForAccount = (dateOfBirth: string, now = new Date()) => ag
 export function registrationError(body: Record<string, unknown>, now = new Date()): string | null {
   if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 100 || /[\u0000-\u001f\u007f]/.test(body.name)) return 'name';
   if (!validEmail(body.email)) return 'email';
-  if (typeof body.phone !== 'string' || !/^\+?[0-9]{8,15}$/.test(body.phone)) return 'phone';
+  // Spaces and dashes are allowed and removed (the same rule as PATCH /api/profile).
+  if (typeof body.phone !== 'string' || !/^\+?[0-9]{8,15}$/.test(body.phone.replace(/[\s-]/g, ''))) return 'phone';
   if (!validNewPassword(body.password)) return 'password';
   if (typeof body.dateOfBirth !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.dateOfBirth)) return 'dateOfBirth';
   const dob = new Date(body.dateOfBirth);

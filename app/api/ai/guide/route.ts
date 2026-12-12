@@ -9,3 +9,6 @@ export const POST = structuredAiRoute({
   cacheKey: (input) => `${input.city}|${input.language}`,
   run: async (input, ctx) => { const { guide, usage } = await generateGuide(input, ctx); return { data: { city: input.city, ...guide }, usage }; },
 });
+
+// Vercel: the assistant may take up to 30 s (TARHAL_AI_TIMEOUT_MS) plus a web search; allow 60 s.
+export const maxDuration = 60;

@@ -1,34 +1,40 @@
 import { FrameHeader } from './components/frame-header';
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowLeftRight, ArrowRight, Armchair, BedDouble, CalendarDays, CarFront, Check, ChevronDown, Minus, Plane, Plus, UsersRound, X } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { ArrowLeftRight, ArrowRight, Armchair, BedDouble, CalendarDays, CarFront, Check, ChevronDown, Minus, Plane, Plus, Sparkles, UsersRound, X } from 'lucide-react';
+import { useLocation, useSearch } from 'wouter';
 import { Money } from '@/components/money';
 import { routes } from '@/config/routes';
 import { useFormat, useT } from '@/i18n/use-i18n';
 import type { TranslationKey } from '@/i18n/translations';
-import { httpStatus } from '@/services/api';
-import { bookingService, type BookingTraveler } from '@/services/bookingService';
+import { errorCode, httpStatus } from '@/services/api';
+import { bookingService } from '@/services/bookingService';
 import { flightService, type FlightOption, type TicketClass } from '@/services/flightService';
 import { tripService } from '@/services/tripService';
 import { logout, useAuth } from '@/store/authStore';
 import { useDemoState } from '@/store/demoStore';
-import CarRentalStep, { type CarPlan } from './components/car-rental-step';
-import ConfirmationPopup, { type TripLeg } from './components/confirmation-popup';
+import CarRentalStep, { type CarPlace, type CarPlan } from './components/car-rental-step';
+import ConfirmationPopup, { partyText, type TripLeg } from './components/confirmation-popup';
 import { HoldTimer } from './components/hold-timer';
 import HotelStayStep, { type HotelPlan } from './components/hotel-stay-step';
 import { PassengerShell } from './components/passenger-shell';
 import SeatSelectionStep, { type ChosenSeat } from './components/seat-selection-step';
 import Sidebar from './components/passenger-sidebar';
-import TravelerDetailsStep from './components/traveler-details-step';
+import TravelerDetailsStep, { type TravelerForm } from './components/traveler-details-step';
 import TripReady, { type TripItem } from './components/trip-ready';
-import { addDays, AIRPORT, cityLabel, DRAFT_KEY, durationMinutes, errorKey, riyadhDay, riyadhTime, riyadhToday, TRIP_CITIES, type TripCity } from './trip';
+import {
+  addDays, addMinutes, AIRPORT, AIRPORT_CITY, ceilHalfHour, cityLabel, DRAFT_KEY, durationMinutes, errorKey, FARE_SHARE, MAX_TRAVELERS,
+  partySize, partyTypes, riyadhDateTime, riyadhDay, riyadhTime, riyadhToday, seatCount, servedCities, TRIP_CITIES, type Party, type TripCity,
+} from './trip';
 
-type Stage = 'flight' | 'seat' | 'travelers' | 'hotel' | 'car' | 'complete';
+type Stage = 'flight' | 'travelers' | 'seat' | 'hotel' | 'car' | 'complete';
 type TripType = 'oneWay' | 'roundTrip' | 'multiCity';
-type Search = { from: TripCity; to: TripCity; departure: string; returnDate: string | null; passengers: number; cabinClass: TicketClass };
+/** passengers = travelers who need a seat (adults and children); party has the three age groups. */
+type Search = { from: TripCity; to: TripCity; departure: string; returnDate: string | null; passengers: number; party: Party; cabinClass: TicketClass };
 type Results = { status: 'loading' } | { status: 'error'; message: TranslationKey } | { status: 'ready'; outbound: FlightOption[]; back: FlightOption[] | null };
-/** What survives the trip to the login page and back (sessionStorage). */
-type Draft = { search: Search; flight: FlightOption; returnFlight: FlightOption | null; seatIds: string[]; returnSeatIds: string[]; seatLeg: 0 | 1 };
+/** What survives the trip to the login page and back (sessionStorage): the search and the chosen flights. */
+/** Shortest stay at the destination on a same-day round trip. */
+const MIN_TURNAROUND_MS = 2 * 60 * 60 * 1000;
+type Draft = { search: Search; flight: FlightOption; returnFlight: FlightOption | null };
 
 const modes: { id: 'flight' | 'seat' | 'hotel' | 'car'; icon: typeof Plane; label: TranslationKey; badge?: TranslationKey }[] = [
   { id: 'flight', icon: Plane, label: 'tpModeFlight' },
@@ -45,11 +51,14 @@ const TRIP_TYPES: { id: TripType; label: TranslationKey; soon: boolean }[] = [
 const CABINS: { id: TicketClass; label: TranslationKey }[] = [
   { id: 'ECONOMY', label: 'ticketECONOMY' }, { id: 'BUSINESS', label: 'ticketBUSINESS' }, { id: 'FIRST', label: 'ticketFIRST' },
 ];
-const sameAirport = (a: TripCity, b: TripCity) => a === b || (AIRPORT[a] !== null && AIRPORT[a] === AIRPORT[b]);
-const nightsBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+const PARTY_ROWS: { key: keyof Party; label: TranslationKey; caption: TranslationKey }[] = [
+  { key: 'adults', label: 'tpAdultsLabel', caption: 'tpAdultAges' },
+  { key: 'children', label: 'tpChildrenLabel', caption: 'tpChildAges' },
+  { key: 'infants', label: 'tpInfantsLabel', caption: 'tpInfantAges' },
+];
 
 function readDraft(): Draft | null {
-  try { const raw = sessionStorage.getItem(DRAFT_KEY); return raw ? (JSON.parse(raw) as Draft) : null; } catch { return null; }
+  try { const raw = sessionStorage.getItem(DRAFT_KEY); const draft = raw ? (JSON.parse(raw) as Draft) : null; return draft?.search?.party ? draft : null; } catch { return null; }
 }
 function saveDraft(draft: Draft | null) {
   try { if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); else sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable: the traveler searches again after logging in */ }
@@ -57,9 +66,10 @@ function saveDraft(draft: Draft | null) {
 
 /**
  * Tariq's booking page on the real API:
- * search (GET /api/flights/search, one way or round trip, for N passengers) -> seats for each flight (GET /api/flights/:id,
- * hold with POST /api/flights/:id/hold) -> travelers -> hotel and car in the destination city -> confirm
- * (POST /api/bookings per flight, /api/hotel-bookings, /api/car-rentals) -> Ready: simulated payment and boarding passes.
+ * search (GET /api/flights/search, one way or round trip, adults/children/infants) -> travelers -> seats for each flight
+ * (optional; GET /api/flights/:id, hold with POST /api/flights/:id/hold) -> hotel and car within the trip -> confirm
+ * (POST /api/bookings per flight, then /api/hotel-bookings and /api/car-rentals together) -> Ready: simulated payment and boarding passes.
+ * ?flight=<id> (from the assistant's flight cards) fills the search with that flight and shows it first.
  */
 export default function FlightBooking() {
   const t = useT();
@@ -67,10 +77,11 @@ export default function FlightBooking() {
   const { language } = useDemoState().settings;
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  const query = useSearch();
 
   const [stage, setStage] = useState<Stage>('flight');
   const [tripType, setTripType] = useState<TripType>('oneWay');
-  const [passengers, setPassengers] = useState(1);
+  const [party, setParty] = useState<Party>({ adults: 1, children: 0, infants: 0 });
   const [cabinClass, setCabinClass] = useState<TicketClass>('ECONOMY');
   // His defaults: Riyadh to Dammam, a week from today, back a week later.
   const [from, setFrom] = useState<TripCity>('Riyadh');
@@ -84,13 +95,14 @@ export default function FlightBooking() {
   const [results, setResults] = useState<Results | null>(null);
   const [showResults, setShowResults] = useState(false);
   const [resultsPhase, setResultsPhase] = useState<'outbound' | 'return'>('outbound');
+  /** Flight the assistant suggested (?flight=): shown first and marked in the results. */
+  const [suggestedId, setSuggestedId] = useState<string | null>(null);
   const [flight, setFlight] = useState<FlightOption | null>(null);
   const [returnFlight, setReturnFlight] = useState<FlightOption | null>(null);
   /** Which flight's seat map is open: 0 = outbound, 1 = return. */
   const [seatLeg, setSeatLeg] = useState<0 | 1>(0);
-  const [seatIds, setSeatIds] = useState<[string[], string[]]>([[], []]);
   const [seats, setSeats] = useState<[ChosenSeat[], ChosenSeat[]]>([[], []]);
-  const [travelers, setTravelers] = useState<BookingTraveler[]>([]);
+  const [travelers, setTravelers] = useState<TravelerForm[]>([]);
   const [hotel, setHotel] = useState<HotelPlan | null>(null);
   const [car, setCar] = useState<CarPlan | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -101,10 +113,11 @@ export default function FlightBooking() {
   const today = riyadhToday();
   const roundTrip = Boolean(search?.returnDate && returnFlight);
   const firstHoldEnd = [heldUntil[0], roundTrip ? heldUntil[1] : null].filter((x): x is string => Boolean(x)).sort()[0] ?? null;
+  const total = partySize(party);
 
   // A hold runs out during the steps that follow the seat maps: back to the seats, with the same seats chosen, to hold them again.
   useEffect(() => {
-    if (!firstHoldEnd || !['travelers', 'hotel', 'car'].includes(stage)) return undefined;
+    if (!firstHoldEnd || !['hotel', 'car'].includes(stage)) return undefined;
     const id = window.setTimeout(() => {
       setShowConfirmation(false);
       setHeldUntil([null, null]);
@@ -115,7 +128,7 @@ export default function FlightBooking() {
     return () => window.clearTimeout(id);
   }, [firstHoldEnd, stage]);
 
-  // Back from the login page: pick up the flights and seats where the traveler left them.
+  // Back from the login page: pick up the chosen flights and go on to the travelers.
   useEffect(() => {
     const draft = user ? readDraft() : null;
     if (!draft) return;
@@ -123,16 +136,14 @@ export default function FlightBooking() {
     setSearch(draft.search);
     setFrom(draft.search.from); setTo(draft.search.to); setDeparture(draft.search.departure);
     if (draft.search.returnDate) { setReturnDate(draft.search.returnDate); setTripType('roundTrip'); }
-    setPassengers(draft.search.passengers); setCabinClass(draft.search.cabinClass);
+    setParty(draft.search.party); setCabinClass(draft.search.cabinClass);
     setFlight(draft.flight);
     setReturnFlight(draft.returnFlight);
-    setSeatIds([draft.seatIds, draft.returnSeatIds]);
-    setSeatLeg(draft.seatLeg);
-    setStage('seat');
+    setStage('travelers');
   }, [user]);
 
-  const fromOptions = TRIP_CITIES.filter((city) => !sameAirport(city, to));
-  const toOptions = TRIP_CITIES.filter((city) => !sameAirport(city, from));
+  const fromOptions = TRIP_CITIES.filter((city) => city !== to);
+  const toOptions = TRIP_CITIES.filter((city) => city !== from);
 
   const togglePopover = (popover: 'trip' | 'passengers' | 'class') => { setOpenCityPicker(''); setOpenPopover((current) => (current === popover ? '' : popover)); };
   const toggleCityPicker = (field: 'from' | 'to') => { setOpenPopover(''); setOpenCityPicker((current) => (current === field ? '' : field)); };
@@ -143,12 +154,20 @@ export default function FlightBooking() {
   };
   const swapCities = () => { setFrom(to); setTo(from); setOpenCityPicker(''); setOpenPopover(''); setMessage(null); };
 
+  /** Passenger counts: 1-10 in all, at least one adult, no more infants than adults (each sits on an adult's lap). */
+  const canChange = (key: keyof Party, delta: number) => {
+    const next = { ...party, [key]: party[key] + delta };
+    if (next[key] < 0 || next.adults < 1 || partySize(next) > MAX_TRAVELERS) return false;
+    return next.infants <= next.adults;
+  };
+  const changeParty = (key: keyof Party, delta: number) => { if (canChange(key, delta)) { setParty({ ...party, [key]: party[key] + delta }); setMessage(null); } };
+
   const runSearch = useCallback(async (details: Search) => {
     setResults({ status: 'loading' });
     try {
       const found = await flightService.search({
-        from: AIRPORT[details.from] ?? '', to: AIRPORT[details.to] ?? '', date: details.departure,
-        returnDate: details.returnDate ?? undefined, passengers: details.passengers,
+        from: AIRPORT[details.from], to: AIRPORT[details.to], date: details.departure,
+        returnDate: details.returnDate ?? undefined, passengers: details.passengers, ticketClass: details.cabinClass,
       });
       const byTime = (list: FlightOption[]) => list.sort((a, b) => a.departureTime.localeCompare(b.departureTime));
       setResults({ status: 'ready', outbound: byTime(found.outbound), back: found.returnFlights ? byTime(found.returnFlights) : null });
@@ -157,15 +176,7 @@ export default function FlightBooking() {
     }
   }, []);
 
-  const onSearch = (event: FormEvent) => {
-    event.preventDefault();
-    if (sameAirport(from, to)) { setMessage('tpErrSameAirport'); return; }
-    if (!AIRPORT[from] || !AIRPORT[to]) { setMessage('tpErrNoAirport'); return; }
-    if (!departure) { setMessage('tpErrNoDate'); return; }
-    if (departure < today) { setMessage('tpErrPastDate'); return; }
-    if (tripType === 'roundTrip' && !returnDate) { setMessage('tpErrNoReturnDate'); return; }
-    if (tripType === 'roundTrip' && returnDate < departure) { setMessage('tpErrReturnBeforeDeparture'); return; }
-    const details: Search = { from, to, departure, returnDate: tripType === 'roundTrip' ? returnDate : null, passengers, cabinClass };
+  const startSearch = (details: Search) => {
     setSearch(details);
     setResultsPhase('outbound');
     setReturnFlight(null);
@@ -173,6 +184,37 @@ export default function FlightBooking() {
     setOpenCityPicker(''); setOpenPopover(''); setMessage(null);
     void runSearch(details);
   };
+
+  const onSearch = (event: FormEvent) => {
+    event.preventDefault();
+    if (from === to) { setMessage('tpErrSameAirport'); return; }
+    if (!departure) { setMessage('tpErrNoDate'); return; }
+    if (departure < today) { setMessage('tpErrPastDate'); return; }
+    if (tripType === 'roundTrip' && !returnDate) { setMessage('tpErrNoReturnDate'); return; }
+    if (tripType === 'roundTrip' && returnDate < departure) { setMessage('tpErrReturnBeforeDeparture'); return; }
+    setSuggestedId(null);
+    startSearch({ from, to, departure, returnDate: tripType === 'roundTrip' ? returnDate : null, passengers: seatCount(party), party, cabinClass });
+  };
+
+  // From the assistant: /book-flight?flight=<id> fills the search with that flight's route and day and lists it first.
+  const linkedFlight = new URLSearchParams(query).get('flight');
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => {
+    if (!linkedFlight) return;
+    // Clearing ?flight= from the address runs this effect again; the request keeps going (only unmounting stops it).
+    setLocation(routes.passenger.flights, { replace: true });
+    flightService.getById(linkedFlight).then((linked) => {
+      const a = AIRPORT_CITY[linked.from], b = AIRPORT_CITY[linked.to];
+      if (!mounted.current || !a || !b) return;
+      const day = riyadhDay(linked.departureTime);
+      setFrom(a); setTo(b); setDeparture(day); setTripType('oneWay'); setStage('flight');
+      setSuggestedId(linked.id);
+      startSearch({ from: a, to: b, departure: day, returnDate: null, passengers: seatCount(party), party, cabinClass });
+    }).catch(() => { if (mounted.current) setMessage('tpErrLinkedFlight'); });
+    // Only when a new link arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedFlight]);
 
   // Keyboard and screen readers: the results dialog takes focus when it opens, and each new step's heading when the step changes.
   const resultsClose = useRef<HTMLButtonElement>(null);
@@ -191,7 +233,17 @@ export default function FlightBooking() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [showResults]);
 
-  const resetLater = () => { setSeatIds([[], []]); setSeats([[], []]); setTravelers([]); setHeldUntil([null, null]); setSeatLeg(0); };
+  const resetLater = () => { setSeats([[], []]); setHeldUntil([null, null]); setSeatLeg(0); };
+  /** Flights chosen: signed-out travelers log in first and come back to the travelers step. */
+  const flightsChosen = (outbound: FlightOption, back: FlightOption | null) => {
+    setShowResults(false);
+    if (!user && search) {
+      saveDraft({ search, flight: outbound, returnFlight: back });
+      setLocation(`${routes.login}?next=${encodeURIComponent(routes.passenger.flights)}`);
+      return;
+    }
+    setStage('travelers');
+  };
   const chooseFlight = (option: FlightOption) => {
     if (resultsPhase === 'outbound') {
       setFlight(option);
@@ -199,61 +251,75 @@ export default function FlightBooking() {
       // Round trip: the same dialog now lists the flights back.
       if (search?.returnDate) { setResultsPhase('return'); return; }
       setReturnFlight(null);
+      flightsChosen(option, null);
     } else {
       setReturnFlight(option);
       resetLater();
+      if (flight) flightsChosen(flight, option);
     }
-    setShowResults(false);
-    setStage('seat');
   };
 
-  const goToLogin = (chosen: ChosenSeat[]) => {
+  const goToLogin = () => {
     if (!flight || !search) return;
-    const ids: [string[], string[]] = seatLeg === 0 ? [chosen.map((s) => s.id), seatIds[1]] : [seatIds[0], chosen.map((s) => s.id)];
-    saveDraft({ search, flight, returnFlight: roundTrip ? returnFlight : null, seatIds: ids[0], returnSeatIds: ids[1], seatLeg });
+    saveDraft({ search, flight, returnFlight: roundTrip ? returnFlight : null });
     setLocation(`${routes.login}?next=${encodeURIComponent(routes.passenger.flights)}`);
   };
 
-  /** Seats picked: signed-out travelers log in first (and come back here); others hold the seats for 10 minutes. */
+  /** Seats picked (any number, or none to skip): picked seats are held for 10 minutes; the rest are given when booking. */
   const completeSeats = async (chosen: ChosenSeat[]): Promise<TranslationKey | null> => {
     const legFlight = seatLeg === 0 ? flight : returnFlight;
     if (!legFlight || !search) return null;
-    if (!user) { goToLogin(chosen); return null; }
     try {
-      const hold = await flightService.hold(legFlight.id, chosen.map((seat) => seat.id));
-      setHeldUntil((current) => (seatLeg === 0 ? [hold.heldUntil || null, current[1]] : [current[0], hold.heldUntil || null]));
+      const hold = chosen.length ? await flightService.hold(legFlight.id, chosen.map((seat) => seat.id)) : null;
+      setHeldUntil((current) => (seatLeg === 0 ? [hold?.heldUntil || null, current[1]] : [current[0], hold?.heldUntil || null]));
       setSeatNotice(null);
       setSeats((current) => (seatLeg === 0 ? [chosen, current[1]] : [current[0], chosen]));
-      setSeatIds((current) => (seatLeg === 0 ? [chosen.map((s) => s.id), current[1]] : [current[0], chosen.map((s) => s.id)]));
       if (seatLeg === 0 && roundTrip) setSeatLeg(1);
-      else setStage('travelers');
+      else setStage('hotel');
       return null;
     } catch (error) {
-      if (httpStatus(error) === 401) { logout(); goToLogin(chosen); return null; }
+      if (httpStatus(error) === 401) { logout(); goToLogin(); return null; }
       return errorKey(error, 'tpErrSeatTaken');
     }
   };
 
-  const legs: TripLeg[] = flight ? [{ flight, seats: seats[0] }, ...(roundTrip && returnFlight ? [{ flight: returnFlight, seats: seats[1] }] : [])] : [];
+  /** Expected price of one flight: picked seats exactly, the others from the lowest fare; children 75%, infants 10% of the base. */
+  const legEstimate = (legFlight: FlightOption, legSeats: ChosenSeat[]): { estimate: number; exact: boolean } => {
+    let seatIndex = 0, estimate = 0, exact = true;
+    for (const traveler of travelers) {
+      if (traveler.type === 'INFANT') { estimate += legFlight.basePrice * FARE_SHARE.INFANT; continue; }
+      const seat = legSeats[seatIndex++];
+      if (!seat) exact = false;
+      estimate += (seat ? seat.price : legFlight.lowestPrice ?? legFlight.basePrice) * FARE_SHARE[traveler.type];
+    }
+    return { estimate: Math.round(estimate * 100) / 100, exact };
+  };
+  const legs: TripLeg[] = flight ? [
+    { flight, seats: seats[0], travelers, ...legEstimate(flight, seats[0]) },
+    ...(roundTrip && returnFlight ? [{ flight: returnFlight, seats: seats[1], travelers, ...legEstimate(returnFlight, seats[1]) }] : []),
+  ] : [];
 
-  /** Books the flight(s), then the hotel and the car. The outbound flight must succeed; a later part that fails is shown on the Ready step. */
+  /**
+   * Books the outbound flight first (it must succeed), then the flight back, the hotel and the car at the same time.
+   * A later part that fails is shown on the Ready step.
+   */
   const book = async (): Promise<TranslationKey | null> => {
-    if (!flight) return null;
+    if (!flight || !search) return null;
+    const bookLeg = (leg: TripLeg) => {
+      let seatIndex = 0;
+      const list = leg.travelers.map(({ fullName, passportNumber, dateOfBirth, type }) => {
+        const seat = type === 'INFANT' ? undefined : leg.seats[seatIndex++];
+        return { fullName, passportNumber, dateOfBirth, ...(seat && { seatId: seat.id }) };
+      });
+      return bookingService.create({ flightId: leg.flight.id, ticketClass: search.cabinClass, travelers: list });
+    };
+    const legName = (index: number) => (legs.length > 1 ? (index === 0 ? 'outbound' : 'return') : null);
     const booked: TripItem[] = [];
     try {
-      for (const [index, leg] of legs.entries()) {
-        // The traveler entered names once; on the return flight each person keeps their place in the list.
-        const list = travelers.map((traveler, i) => ({ ...traveler, seatId: leg.seats[i]?.id ?? traveler.seatId }));
-        try {
-          const result = await bookingService.create({ flightId: leg.flight.id, travelers: list });
-          booked.push({ kind: 'flight', id: result.id, total: result.totalPrice, paid: false, leg: legs.length > 1 ? (index === 0 ? 'outbound' : 'return') : null, flight: leg.flight, seats: leg.seats, travelers: list });
-        } catch (error) {
-          if (index === 0) throw error;
-          booked.push({ kind: 'flight', id: '', total: 0, paid: false, leg: 'return', flight: leg.flight, seats: leg.seats, travelers: list, problem: errorKey(error, 'tpErrSeatTaken') });
-        }
-      }
+      const result = await bookLeg(legs[0]);
+      booked.push({ kind: 'flight', id: result.id, total: result.totalPrice, paid: false, leg: legName(0), flight: legs[0].flight, travelers: result.travelers });
     } catch (error) {
-      if (httpStatus(error) === 401) { logout(); goToLogin(seats[seatLeg]); return null; }
+      if (httpStatus(error) === 401) { logout(); goToLogin(); return null; }
       if (httpStatus(error) === 409) {
         // A seat was taken since it was held: back to the seat map, which reloads and says why.
         setShowConfirmation(false);
@@ -264,17 +330,25 @@ export default function FlightBooking() {
       }
       return errorKey(error, 'tpErrSeatTaken');
     }
+    const [back, hotelResult, carResult] = await Promise.allSettled([
+      legs[1] ? bookLeg(legs[1]) : Promise.resolve(null),
+      hotel ? tripService.bookHotel({ hotelId: hotel.hotelId, checkIn: hotel.checkIn, checkOut: hotel.checkOut, guests: hotel.guests }) : Promise.resolve(null),
+      car ? tripService.rentCar({ carId: car.carId, pickupDate: car.pickup, returnDate: car.returnDate, withInsurance: false }) : Promise.resolve(null),
+    ]);
+    if (legs[1]) {
+      booked.push(back.status === 'fulfilled' && back.value
+        ? { kind: 'flight', id: back.value.id, total: back.value.totalPrice, paid: false, leg: 'return', flight: legs[1].flight, travelers: back.value.travelers }
+        : { kind: 'flight', id: '', total: 0, paid: false, leg: 'return', flight: legs[1].flight, travelers: [], problem: errorKey(back.status === 'rejected' ? back.reason : null, 'tpErrSeatTaken') });
+    }
     if (hotel) {
-      try {
-        const result = await tripService.bookHotel({ hotelId: hotel.hotelId, checkIn: hotel.checkIn, checkOut: hotel.checkOut, guests: hotel.guests });
-        booked.push({ kind: 'hotel', id: result.id, total: result.totalPrice, paid: false, hotel });
-      } catch (error) { booked.push({ kind: 'hotel', id: '', total: 0, paid: false, hotel, problem: errorKey(error) }); }
+      booked.push(hotelResult.status === 'fulfilled' && hotelResult.value
+        ? { kind: 'hotel', id: hotelResult.value.id, total: hotelResult.value.totalPrice, paid: false, hotel }
+        : { kind: 'hotel', id: '', total: 0, paid: false, hotel, problem: errorKey(hotelResult.status === 'rejected' ? hotelResult.reason : null) });
     }
     if (car) {
-      try {
-        const result = await tripService.rentCar({ carId: car.carId, pickupDate: car.pickup, returnDate: car.returnDate, withInsurance: false });
-        booked.push({ kind: 'car', id: result.id, total: result.totalPrice, paid: false, car });
-      } catch (error) { booked.push({ kind: 'car', id: '', total: 0, paid: false, car, problem: errorKey(error, 'tpErrCarTaken') }); }
+      booked.push(carResult.status === 'fulfilled' && carResult.value
+        ? { kind: 'car', id: carResult.value.id, total: carResult.value.totalPrice, paid: false, car }
+        : { kind: 'car', id: '', total: 0, paid: false, car, problem: errorKey(carResult.status === 'rejected' ? carResult.reason : null, 'tpErrCarTaken') });
     }
     setItems(booked);
     setShowConfirmation(false);
@@ -282,31 +356,31 @@ export default function FlightBooking() {
     return null;
   };
 
-  /** Simulated payment of every booked, unpaid part of the trip (POST /api/payments). No card details anywhere. */
+  /** Simulated payment of every booked, unpaid part of the trip (POST /api/payments), all at once. No card details anywhere. */
   const payAll = async (): Promise<TranslationKey | null> => {
     let problem: TranslationKey | null = null;
-    const next = [...items];
-    for (const [index, item] of next.entries()) {
-      if (!item.id || item.paid) continue;
+    const next = await Promise.all(items.map(async (item) => {
+      if (!item.id || item.paid) return item;
       try {
         await tripService.pay(item.kind, item.id);
-        next[index] = { ...item, paid: true };
+        return { ...item, paid: true };
       } catch (error) {
-        if (httpStatus(error) === 409) next[index] = { ...item, paid: true }; // already paid in another tab
-        else problem = errorKey(error);
+        if (errorCode(error) === 'ALREADY_PAID') return { ...item, paid: true }; // already paid in another tab
+        problem = errorKey(error);
+        return item;
       }
-    }
+    }));
     setItems(next);
     return problem;
   };
 
   const startOver = () => {
     setStage('flight'); setSearch(null); setResults(null); setShowResults(false); setFlight(null); setReturnFlight(null); setResultsPhase('outbound');
-    resetLater(); setCar(null); setHotel(null); setShowConfirmation(false); setItems([]); setMessage(null); setSeatNotice(null);
+    resetLater(); setTravelers([]); setCar(null); setHotel(null); setShowConfirmation(false); setItems([]); setMessage(null); setSeatNotice(null); setSuggestedId(null);
   };
 
   const progressSteps: { id: Stage; label: TranslationKey }[] = [
-    { id: 'flight', label: 'tpModeFlight' }, { id: 'seat', label: 'tpModeSeat' }, { id: 'travelers', label: 'tpModeTravelers' },
+    { id: 'flight', label: 'tpModeFlight' }, { id: 'travelers', label: 'tpModeTravelers' }, { id: 'seat', label: 'tpModeSeat' },
     { id: 'hotel', label: 'tpModeHotel' }, { id: 'car', label: 'tpModeCar' }, { id: 'complete', label: 'tpModeReady' },
   ];
   const currentProgressIndex = progressSteps.findIndex((step) => step.id === stage);
@@ -327,9 +401,21 @@ export default function FlightBooking() {
   const legFlight = seatLeg === 0 ? flight : returnFlight;
   const arrivalDay = flight ? riyadhDay(flight.arrivalTime) || search?.departure || departure : departure;
   const homeDay = roundTrip && returnFlight ? riyadhDay(returnFlight.departureTime) : null;
-  // Round trip: the travelers form shows both seats of each person ("12A / 14C").
-  const travelerSeats = seats[0].map((seat, i) => (roundTrip && seats[1][i] ? { ...seat, code: `${seat.code} / ${seats[1][i].code}` } : seat));
-  const resultList = results?.status === 'ready' ? (resultsPhase === 'outbound' ? results.outbound : results.back ?? []) : [];
+  const seatedNames = travelers.filter((x) => x.type !== 'INFANT').map((x) => x.fullName);
+  // Car: in the arrival city from 30 minutes after landing, back 2 hours before the flight home; or in the home city after landing back.
+  const carPlaces: CarPlace[] = flight && search ? [
+    ...servedCities(search.to).map((city) => ({
+      city, when: 'arrival' as const, earliest: ceilHalfHour(addMinutes(riyadhDateTime(flight.arrivalTime), 30)),
+      latest: roundTrip && returnFlight ? addMinutes(riyadhDateTime(returnFlight.departureTime), -120) : null,
+    })),
+    ...(roundTrip && returnFlight ? servedCities(search.from).map((city) => ({
+      city, when: 'home' as const, earliest: ceilHalfHour(addMinutes(riyadhDateTime(returnFlight.arrivalTime), 30)), latest: null,
+    })) : []),
+  // A visit too short to pick a car up and return it in time offers no car there.
+  ].filter((place) => !place.latest || place.latest > place.earliest) : [];
+  const sortedResults = results?.status === 'ready' ? (resultsPhase === 'outbound' ? results.outbound : results.back ?? []) : [];
+  // The assistant's flight first.
+  const resultList = suggestedId && resultsPhase === 'outbound' ? [...sortedResults].sort((a, b) => Number(b.id === suggestedId) - Number(a.id === suggestedId)) : sortedResults;
   const resultFrom = resultsPhase === 'outbound' ? search?.from : search?.to;
   const resultTo = resultsPhase === 'outbound' ? search?.to : search?.from;
 
@@ -408,19 +494,24 @@ export default function FlightBooking() {
 
                   <div className="option-wrap">
                     <button className="option-select" type="button" aria-expanded={openPopover === 'passengers'} onClick={() => togglePopover('passengers')} data-testid="button-passengers">
-                      <UsersRound size={14} /> {format.number(passengers).padStart(2, '0')} {t(passengers === 1 ? 'tpPassenger' : 'tpPassengers')}<ChevronDown size={14} />
+                      <UsersRound size={14} /> {format.number(total).padStart(2, '0')} {t(total === 1 ? 'tpPassenger' : 'tpPassengers')}<ChevronDown size={14} />
                     </button>
                     {openPopover === 'passengers' && (
-                      <div className="option-popover passenger-popover">
-                        <div>
-                          <span className="popover-title">{t('travelers')}</span>
-                          <span className="popover-caption">{t('tpPassengerCaption')}</span>
-                        </div>
-                        <div className="stepper">
-                          <button type="button" aria-label={t('tpRemovePassenger')} disabled={passengers <= 1} onClick={() => setPassengers(Math.max(1, passengers - 1))}><Minus size={14} /></button>
-                          <span aria-live="polite">{format.number(passengers)}</span>
-                          <button type="button" aria-label={t('tpAddPassenger')} disabled={passengers >= 6} onClick={() => setPassengers(Math.min(6, passengers + 1))} data-testid="button-add-passenger"><Plus size={14} /></button>
-                        </div>
+                      <div className="option-popover passenger-popover party-popover" data-testid="popover-passengers">
+                        {PARTY_ROWS.map((row) => (
+                          <div className="party-row" key={row.key}>
+                            <div>
+                              <span className="popover-title">{t(row.label)}</span>
+                              <span className="popover-caption">{t(row.caption)}</span>
+                            </div>
+                            <div className="stepper">
+                              <button type="button" aria-label={`${t('tpRemovePassenger')}: ${t(row.label)}`} disabled={!canChange(row.key, -1)} onClick={() => changeParty(row.key, -1)} data-testid={`button-remove-${row.key}`}><Minus size={14} /></button>
+                              <span aria-live="polite" data-testid={`text-${row.key}`}>{format.number(party[row.key])}</span>
+                              <button type="button" aria-label={`${t('tpAddPassenger')}: ${t(row.label)}`} disabled={!canChange(row.key, 1)} onClick={() => changeParty(row.key, 1)} data-testid={`button-add-${row.key}`}><Plus size={14} /></button>
+                            </div>
+                          </div>
+                        ))}
+                        <p className="party-note">{t('tpPartyRules', { max: format.number(MAX_TRAVELERS) })}</p>
                       </div>
                     )}
                   </div>
@@ -499,22 +590,23 @@ export default function FlightBooking() {
             </section>
           )}
 
+          {stage === 'travelers' && flight && search && (
+            <TravelerDetailsStep types={partyTypes(search.party)} departureDay={riyadhDay(flight.departureTime)} initial={travelers}
+              onBack={() => { setStage('flight'); setResultsPhase('outbound'); setShowResults(true); }}
+              onComplete={(list) => { setTravelers(list); setSeatLeg(0); setStage('seat'); }} />
+          )}
           {stage === 'seat' && legFlight && search && (
-            <SeatSelectionStep key={legFlight.id} flight={legFlight} passengers={search.passengers} cabinClass={search.cabinClass} initialSeatIds={seatIds[seatLeg]}
+            <SeatSelectionStep key={legFlight.id} flight={legFlight} names={seatedNames} cabinClass={search.cabinClass} initialSeatIds={seats[seatLeg].map((x) => x.id)}
               notice={seatLeg === 0 ? seatNotice : null} leg={roundTrip ? (seatLeg === 0 ? 'outbound' : 'return') : null}
-              onBack={() => { if (seatLeg === 1) { setSeatLeg(0); return; } setStage('flight'); setResultsPhase('outbound'); setShowResults(true); }} onComplete={completeSeats} />
+              onBack={() => { if (seatLeg === 1) { setSeatLeg(0); return; } setStage('travelers'); }} onComplete={completeSeats} />
           )}
-          {(stage === 'travelers' || stage === 'hotel' || stage === 'car') && <HoldTimer until={firstHoldEnd} />}
-          {stage === 'travelers' && (
-            <TravelerDetailsStep seats={travelerSeats} initial={travelers} onBack={() => { setSeatLeg(roundTrip ? 1 : 0); setStage('seat'); }} onComplete={(list) => { setTravelers(list); setStage('hotel'); }} />
-          )}
-          {stage === 'hotel' && flight && (
-            <HotelStayStep city={search?.to ?? to} checkIn={arrivalDay} guests={search?.passengers ?? passengers} initial={hotel}
-              defaultNights={homeDay ? Math.max(1, nightsBetween(arrivalDay, homeDay)) : 1}
-              onBack={() => setStage('travelers')} onSkip={() => { setHotel(null); setStage('car'); }} onComplete={(plan) => { setHotel(plan); setStage('car'); }} />
+          {(stage === 'hotel' || stage === 'car') && <HoldTimer until={firstHoldEnd} />}
+          {stage === 'hotel' && flight && search && (
+            <HotelStayStep cities={servedCities(search.to)} firstDay={arrivalDay} lastDay={homeDay} guests={partySize(search.party)} initial={hotel}
+              onBack={() => { setSeatLeg(roundTrip ? 1 : 0); setStage('seat'); }} onSkip={() => { setHotel(null); setStage('car'); }} onComplete={(plan) => { setHotel(plan); setStage('car'); }} />
           )}
           {stage === 'car' && flight && (
-            <CarRentalStep city={search?.to ?? to} departure={arrivalDay} returnDay={homeDay} initial={car}
+            <CarRentalStep places={carPlaces} initial={car}
               onBack={() => setStage('hotel')} onSkip={() => { setCar(null); setShowConfirmation(true); }} onComplete={(plan) => { setCar(plan); setShowConfirmation(true); }} />
           )}
 
@@ -539,7 +631,7 @@ export default function FlightBooking() {
                 </div>
               </div>
               <div className="flight-results-summary">
-                <span>{t(search.passengers === 1 ? 'tpTravelerCount1' : 'tpTravelerCount', { count: format.number(search.passengers) })}</span>
+                <span>{partyText(t, format, partyTypes(search.party).map((type) => ({ type, fullName: '', passportNumber: '', dateOfBirth: '' })))}</span>
                 <span>{t(CABINS.find((cabin) => cabin.id === search.cabinClass)!.label)}</span>
                 <span>{t(search.returnDate ? 'tpRoundTrip' : 'tpOneWay')}</span>
                 {resultsPhase === 'return' && flight && <span>{t('tpOutboundChosen', { number: flight.flightNumber })}</span>}
@@ -557,8 +649,11 @@ export default function FlightBooking() {
                 )}
                 {results?.status === 'ready' && resultList.map((option) => {
                   const enough = option.availableSeats >= search.passengers;
+                  // Same-day round trip: the flight back must leave at least 2 hours after the outbound flight lands.
+                  const tooSoon = resultsPhase === 'return' && !!flight && Date.parse(option.departureTime) < Date.parse(flight.arrivalTime) + MIN_TURNAROUND_MS;
                   return (
-                    <article className="flight-result-card" key={option.id} data-testid={`flight-${option.flightNumber}`}>
+                    <article className={`flight-result-card${option.id === suggestedId ? ' is-suggested' : ''}`} key={option.id} data-testid={`flight-${option.flightNumber}`}>
+                      {option.id === suggestedId && <span className="flight-suggested-tag"><Sparkles size={12} aria-hidden="true" /> {t('tpSuggestedByAssistant')}</span>}
                       <span className="flight-airline-mark"><Plane size={19} /></span>
                       <div className="flight-result-main">
                         <div className="flight-airline-row"><strong>{airlineName(option)}</strong><span dir="ltr">{option.flightNumber}</span></div>
@@ -572,8 +667,8 @@ export default function FlightBooking() {
                         <small>{t('tpFromPrice')}</small>
                         <strong>{option.lowestPrice === null ? '—' : <Money sar={option.lowestPrice} />}</strong>
                         <span>{t('tpSeatsLeft', { count: format.number(option.availableSeats) })}</span>
-                        <button className="flight-select-button" type="button" disabled={!enough} onClick={() => chooseFlight(option)} data-testid={`button-select-flight-${option.flightNumber}`}>
-                          {enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
+                        <button className="flight-select-button" type="button" disabled={!enough || tooSoon} onClick={() => chooseFlight(option)} data-testid={`button-select-flight-${option.flightNumber}`}>
+                          {tooSoon ? t('tpTooSoonAfterArrival') : enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
                         </button>
                       </div>
                     </article>

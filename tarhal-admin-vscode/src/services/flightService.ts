@@ -19,7 +19,7 @@ export type FlightDetails = FlightOption & { seats: Seat[] };
 export type FlightCreateInput = { flightNumber: string; airlineId: string; from: string; to: string; departureTime: string; arrivalTime: string; basePrice: number; seats: { seatCode: string; ticketClass: TicketClass; priceMultiplier: number }[] };
 /** Body of PATCH /api/admin/flights/:id. */
 export type FlightUpdateInput = { basePrice?: number; departureTime?: string; arrivalTime?: string };
-export type FlightSearchParams = { from?: string; to?: string; date?: string; returnDate?: string; passengers?: number; airline?: string };
+export type FlightSearchParams = { from?: string; to?: string; date?: string; returnDate?: string; passengers?: number; ticketClass?: 'ECONOMY' | 'BUSINESS' | 'FIRST'; airline?: string };
 
 /** `airline` may be a string or an object like { name, nameAr, iataCode }. */
 const airlineName = (v: unknown): string => (v && typeof v === 'object' ? str(pick(v as Raw, 'name', 'nameEn')) : str(v));
@@ -89,8 +89,8 @@ export const flightService = {
     assertWrite((await api.delete<Envelope<Raw>>(`/admin/flights/${encodeURIComponent(String(apiId))}`)).data);
   },
   /**
-   * GET /api/flights/search?from&to&date[&returnDate][&passengers][&airline]: airport codes (RUH, JED...), Riyadh days "YYYY-MM-DD".
-   * Flights with fewer free seats than `passengers` are left out. With returnDate, `returnFlights` are the flights back. 400 for a past day.
+   * GET /api/flights/search?from&to&date[&returnDate][&passengers][&ticketClass][&airline]: airport codes (RUH, JED...), Riyadh days "YYYY-MM-DD".
+   * Flights with fewer free seats than `passengers` (in `ticketClass` when given) are left out, and so are flights that already left. With returnDate, `returnFlights` are the flights back. 400 for a past day.
    */
   async search(params: FlightSearchParams = {}): Promise<{ outbound: FlightOption[]; returnFlights: FlightOption[] | null }> {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v));

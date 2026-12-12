@@ -1,11 +1,11 @@
 import { DirArrow } from '@/components/dir-arrow';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Armchair, ArrowLeft, ArrowRight, Check, Plane } from 'lucide-react';
+import { Armchair, ArrowLeft, ArrowRight, Check, Plane, PlaneLanding, PlaneTakeoff, Shuffle } from 'lucide-react';
 import { Money } from '@/components/money';
 import { useFormat, useT } from '@/i18n/use-i18n';
 import type { TranslationKey } from '@/i18n/translations';
 import { flightService, type FlightDetails, type FlightOption, type Seat, type TicketClass } from '@/services/flightService';
-import { cityLabel, errorKey } from '../trip';
+import { cityLabel, errorKey, riyadhDay, riyadhTime } from '../trip';
 
 const CLASS_KEY: Record<TicketClass, TranslationKey> = { ECONOMY: 'ticketECONOMY', BUSINESS: 'ticketBUSINESS', FIRST: 'ticketFIRST' };
 
@@ -24,7 +24,8 @@ export type ChosenSeat = { id: string; code: string; ticketClass: TicketClass; p
 
 type Props = {
   flight: FlightOption;
-  passengers: number;
+  /** Names of the travelers who take a seat (infants sit on a lap), in order: seat 1 is theirs, and so on. */
+  names: string[];
   cabinClass: TicketClass;
   initialSeatIds: string[];
   /** Why the traveler is back on the seat map (the hold ran out, or a seat was taken). */
@@ -32,12 +33,15 @@ type Props = {
   /** Round trip: which flight this seat map is for. */
   leg?: 'outbound' | 'return' | null;
   onBack: () => void;
-  /** Called with the seats the traveler picked. The parent holds them (POST /api/flights/:id/hold) or sends them to log in first. */
+  /**
+   * Called with the seats picked: any number up to one per traveler. Travelers without a seat get one automatically when
+   * the trip is booked; an empty list skips choosing. The parent holds the picked seats (POST /api/flights/:id/hold).
+   */
   onComplete: (seats: ChosenSeat[]) => Promise<TranslationKey | null>;
 };
 
 /** Tariq's seat step, on the real seat map of GET /api/flights/:id. Only free seats of the chosen class can be picked. */
-export default function SeatSelectionStep({ flight, passengers, cabinClass, initialSeatIds, notice = null, leg = null, onBack, onComplete }: Props) {
+export default function SeatSelectionStep({ flight, names, cabinClass, initialSeatIds, notice = null, leg = null, onBack, onComplete }: Props) {
   const t = useT();
   const format = useFormat();
   const [details, setDetails] = useState<FlightDetails | null>(null);
@@ -45,6 +49,7 @@ export default function SeatSelectionStep({ flight, passengers, cabinClass, init
   const [selected, setSelected] = useState<string[]>(initialSeatIds);
   const [message, setMessage] = useState<TranslationKey | null>(notice);
   const [busy, setBusy] = useState(false);
+  const passengers = names.length;
 
   // The API says whether a seat is free and whether this traveler holds it (heldByMe); never who else does.
   const canPick = useCallback((seat: Seat) => seat.free || seat.heldByMe, []);
@@ -76,10 +81,9 @@ export default function SeatSelectionStep({ flight, passengers, cabinClass, init
     setSelected([...selected, seat.id]);
   };
 
-  const continueNext = async () => {
-    if (chosen.length !== passengers) { setMessage(passengers === 1 ? 'tpSeatNeed1' : 'tpSeatNeed'); return; }
+  const continueNext = async (list: ChosenSeat[]) => {
     setBusy(true);
-    const problem = await onComplete(chosen);
+    const problem = await onComplete(list);
     setBusy(false);
     if (problem) { setMessage(problem); void load(); }
   };
@@ -107,7 +111,8 @@ export default function SeatSelectionStep({ flight, passengers, cabinClass, init
     );
   };
 
-  const needText = t(passengers === 1 ? 'tpSeatPrompt1' : 'tpSeatPrompt', { count: format.number(passengers) });
+  const needText = t('tpSeatOptionalPrompt');
+  const LegIcon = leg === 'return' ? PlaneLanding : PlaneTakeoff;
 
   return (
     <section className="step-panel seat-step" aria-labelledby="seat-step-title" data-testid="panel-seat-selection">
@@ -122,6 +127,16 @@ export default function SeatSelectionStep({ flight, passengers, cabinClass, init
           <ArrowRight className="rtl:-scale-x-100" size={14} />
           <span>{cityLabel(t, flight.from)} <DirArrow /> {cityLabel(t, flight.to)}</span>
         </div>
+      </div>
+
+      {/* Which flight this seat map is for, impossible to miss on a round trip. */}
+      <div className={`seat-leg-banner${leg === 'return' ? ' is-return' : ''}`} data-testid="seat-leg-banner">
+        <span className="seat-leg-icon"><LegIcon size={20} aria-hidden="true" /></span>
+        <div>
+          <strong>{t(leg === 'return' ? 'tpSeatsForReturn' : leg === 'outbound' ? 'tpSeatsForOutbound' : 'tpSeatsForFlight')}</strong>
+          <span>{cityLabel(t, flight.from)} <DirArrow /> {cityLabel(t, flight.to)} · {format.date(riyadhDay(flight.departureTime))} · <bdi dir="ltr">{riyadhTime(flight.departureTime)}</bdi> · <bdi dir="ltr">{flight.flightNumber}</bdi></span>
+        </div>
+        {leg && <span className="seat-leg-step">{t('tpLegOf', { n: format.number(leg === 'return' ? 2 : 1), count: format.number(2) })}</span>}
       </div>
 
       {loadError ? (
@@ -163,25 +178,35 @@ export default function SeatSelectionStep({ flight, passengers, cabinClass, init
             <span className="field-label">{t('tpYourSeats')}</span>
             <strong>{format.number(chosen.length)} <span>{t('tpOf')}</span> {format.number(passengers)}</strong>
             <p>{needText}</p>
-            <div className="seat-selected-list">
-              {chosen.length > 0 ? chosen.map((seat) => (
-                <span className="seat-selected-chip" key={seat.id}><Check size={12} /> <bdi dir="ltr">{seat.code}</bdi> · <Money sar={seat.price} /></span>
-              )) : <span className="seat-none-selected">{t('tpNoSeatsYet')}</span>}
-            </div>
+            <ol className="seat-traveler-list">
+              {names.map((name, index) => (
+                <li key={index} className={chosen[index] ? 'has-seat' : ''}>
+                  <span className="seat-traveler-name">{name}</span>
+                  {chosen[index]
+                    ? <span className="seat-selected-chip"><Check size={12} /> <bdi dir="ltr">{chosen[index].code}</bdi> · <Money sar={chosen[index].price} /></span>
+                    : <span className="seat-none-selected">{t('tpSeatAuto')}</span>}
+                </li>
+              ))}
+            </ol>
             {chosen.length > 0 && <p className="passenger-seat-total">{t('tpSeatsTotal')}: <strong><Money sar={total} /></strong></p>}
           </aside>
         </div>
       )}
 
       <p className={`form-message seat-message${message ? ' visible' : ''}`} role={message ? 'alert' : 'status'}>
-        {message ? t(message, { count: format.number(passengers) }) : needText}
+        {message ? t(message, { count: format.number(passengers) }) : chosen.length > 0 && chosen.length < passengers ? t('tpSeatRestAuto') : ' '}
       </p>
 
       <div className="step-actions">
-        <button className="back-button" type="button" onClick={onBack}><ArrowLeft className="rtl:-scale-x-100" size={17} /> {t('tpBackToFlights')}</button>
-        <button className="search-button car-continue" type="button" disabled={chosen.length !== passengers || busy} onClick={() => void continueNext()} data-testid="button-continue-to-travelers">
-          <span>{busy ? t('pleaseWait') : t('tpContinueTravelers')}</span><ArrowRight className="rtl:-scale-x-100" size={20} />
-        </button>
+        <button className="back-button" type="button" onClick={onBack}><ArrowLeft className="rtl:-scale-x-100" size={17} /> {t(leg === 'return' ? 'tpBackToOutboundSeats' : 'tpBackToTravelers')}</button>
+        <div className="hotel-actions-right">
+          <button className="back-button" type="button" disabled={busy} onClick={() => void continueNext([])} data-testid="button-skip-seats">
+            <Shuffle size={15} aria-hidden="true" /> {t('tpSkipSeats')}
+          </button>
+          <button className="search-button car-continue" type="button" disabled={chosen.length === 0 || busy} onClick={() => void continueNext(chosen)} data-testid="button-continue-seats">
+            <span>{busy ? t('pleaseWait') : t(leg === 'outbound' ? 'tpContinueReturnSeats' : 'tpContinueHotel')}</span><ArrowRight className="rtl:-scale-x-100" size={20} />
+          </button>
+        </div>
       </div>
     </section>
   );

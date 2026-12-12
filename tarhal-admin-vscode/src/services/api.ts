@@ -46,6 +46,12 @@ export const num = (v: unknown, d = 0): number => { const n = Number(v); return 
 export const sarToUsd = (sar: number): number => Math.round((sar / USD_TO_SAR) * 100) / 100;
 export const usdToSar = (usd: number): number => Math.round(usd * USD_TO_SAR * 100) / 100;
 
+/** The API's error code (for example "ALREADY_PAID") of a failed request, if it sent one. */
+export function errorCode(error: unknown): string | undefined {
+  const code = axios.isAxiosError(error) ? (error.response?.data as { code?: unknown } | undefined)?.code : undefined;
+  return typeof code === 'string' ? code : undefined;
+}
+
 /** HTTP status of a failed request, or undefined when there was no response (server offline / network). */
 export function httpStatus(error: unknown): number | undefined {
   return axios.isAxiosError(error) ? error.response?.status : undefined;

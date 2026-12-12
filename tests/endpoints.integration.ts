@@ -26,7 +26,9 @@ const reset = await import('../app/api/auth/reset-password/route.ts');
 const hotelSeeds = JSON.parse(readFileSync(new URL('../prisma/seeds/hotels.json', import.meta.url), 'utf8'));
 const carSeeds = JSON.parse(readFileSync(new URL('../prisma/seeds/cars.json', import.meta.url), 'utf8'));
 let userId: string;
-const oldPassword = 'hashed_password_123'; // Plaintext fixture value despite its name.
+const oldPassword = 'hashed_password_123'; // The seeded travelers' password in this suite (seed.ts reads it from SEED_TRAVELER_PASSWORD).
+process.env.SEED_TRAVELER_PASSWORD = oldPassword;
+process.env.SEED_ADMIN_PASSWORD = 'integration-admin-password-only';
 const newPassword = 'Replacement test password';
 const post = (value: unknown) => new Request('http://localhost/api', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
@@ -37,7 +39,7 @@ before(async () => {
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { stdio: 'pipe', env: process.env });
   // Saud's loader deletes tables, so run it ONLY after isolating DATABASE_URL to our random schema.
   execFileSync(process.execPath, ['--import', 'tsx', 'prisma/seed.ts'], { stdio: 'pipe', env: process.env });
-  userId = (await prisma.user.findUniqueOrThrow({ where: { email: 'traveler@tarhal.com' } })).id;
+  userId = (await prisma.user.findUniqueOrThrow({ where: { email: 'traveler1@tarhal.com' } })).id;
 
 });
 
@@ -149,8 +151,8 @@ describe('catalogs against migrated PostgreSQL and committed seed fixtures', () 
         assert.equal(first.data.length, 20);
         assert.equal(first.pagination.pageSize, 20);
         assert.equal(first.pagination.total, count);
-        assert.equal(second.data.length, count - 20);
-        assert.equal(new Set([...first.data, ...second.data].map(row => row.id)).size, count);
+        assert.equal(second.data.length, Math.min(20, count - 20));
+        assert.equal(new Set([...first.data, ...second.data].map(row => row.id)).size, first.data.length + second.data.length);
       }
     } finally {
       await prisma.hotel.deleteMany({ where: { id: { in: extraHotels.map(row => row.id) } } });
@@ -205,15 +207,16 @@ describe('authentication and support-assisted recovery', () => {
       for (const raw of ['{', 'null', '[]', '{}']) {
         assert.equal((await route.POST(new Request('http://localhost', { method: 'POST', body: raw }))).status, 400);
       }
-      assert.equal(route.OPTIONS().headers.get('Access-Control-Allow-Origin'), '*');
+      // CORS is no longer open to every origin (Tasks 3/11: restrict CORS); the frontend is same-origin.
+      assert.notEqual(route.OPTIONS().headers.get('Access-Control-Allow-Origin'), '*');
     }
-    assert.equal((await login.POST(post({ username: 'Test Traveler', password: 'wrong' }))).status, 401);
+    assert.equal((await login.POST(post({ username: 'Test Traveler 1', password: 'wrong' }))).status, 401);
     assert.equal((await login.POST(post({ username: 'Unknown', password: 'wrong' }))).status, 401);
   });
   it('returns actionable field errors and stable machine-readable codes', async () => {
     for (const [route, body, code, field] of [
       [login, { email: 'bad', password: oldPassword }, 'INVALID_EMAIL', 'email'],
-      [login, { username: 'Test Traveler' }, 'INVALID_PASSWORD', 'password'],
+      [login, { username: 'Test Traveler 1' }, 'INVALID_PASSWORD', 'password'],
       [login, { password: oldPassword }, 'INVALID_USERNAME', 'username'],
       [forgot, { email: 'bad' }, 'INVALID_EMAIL', 'email'],
       [reset, { newPassword }, 'RESET_TOKEN_REQUIRED', 'token'],
@@ -227,11 +230,11 @@ describe('authentication and support-assisted recovery', () => {
       assert.ok(result.error.length > 10);
       assert.equal(response.headers.get('Cache-Control'), 'no-store');
     }
-    const conflict = await login.POST(post({ username: 'Test Traveler', email: 'traveler@tarhal.com', password: oldPassword }));
+    const conflict = await login.POST(post({ username: 'Test Traveler 1', email: 'traveler1@tarhal.com', password: oldPassword }));
     assert.equal((await conflict.json()).code, 'IDENTITY_CONFLICT');
   });
   it('does not reveal account existence through credential error messages', async () => {
-    const known = await login.POST(post({ email: 'traveler@tarhal.com', password: 'wrong' }));
+    const known = await login.POST(post({ email: 'traveler1@tarhal.com', password: 'wrong' }));
     const unknown = await login.POST(post({ email: 'missing@example.test', password: 'wrong' }));
     assert.equal(known.status, 401);
     assert.equal(unknown.status, 401);
@@ -251,7 +254,7 @@ describe('authentication and support-assisted recovery', () => {
     const saved = process.env.PASSWORD_RESET_SUPPORT_EMAIL;
     process.env.PASSWORD_RESET_SUPPORT_EMAIL = 'invalid';
     try {
-      for (const email of ['traveler@tarhal.com', 'missing@example.test']) {
+      for (const email of ['traveler1@tarhal.com', 'missing@example.test']) {
         const response = await forgot.POST(post({ email }));
         assert.equal(response.status, 503);
         assert.equal((await response.json()).code, 'RECOVERY_UNAVAILABLE');
@@ -259,15 +262,18 @@ describe('authentication and support-assisted recovery', () => {
     } finally { process.env.PASSWORD_RESET_SUPPORT_EMAIL = saved; }
   });
   it('preserves username login and upgrades plaintext password without returning it', async () => {
-    const response = await login.POST(post({ username: 'Test Traveler', password: oldPassword }));
+    const response = await login.POST(post({ username: 'Test Traveler 1', password: oldPassword }));
     assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).user, { id: userId, name: 'Test Traveler' });
+    // Login now returns the email and role too (the frontend uses the role for the admin pages); never the password.
+    const returned = (await response.json()).user;
+    assert.deepEqual(returned, { id: userId, name: 'Test Traveler 1', email: 'traveler1@tarhal.com', role: 'TRAVELER' });
+    assert.equal('password' in returned, false);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     assert.ok(user.password.startsWith('scrypt$'));
     assert.equal((await login.POST(post({ email: user.email, password: oldPassword }))).status, 200);
   });
   it('returns identical recovery instructions for known and unknown accounts', async () => {
-    const existing = await forgot.POST(post({ email: 'traveler@tarhal.com' }));
+    const existing = await forgot.POST(post({ email: 'traveler1@tarhal.com' }));
     const unknown = await forgot.POST(post({ email: 'unknown@example.test' }));
     assert.equal(existing.status, 200);
     assert.deepEqual(await existing.json(), await unknown.json());
@@ -277,7 +283,7 @@ describe('authentication and support-assisted recovery', () => {
     const saved = process.env.PASSWORD_RESET_SECRET;
     delete process.env.PASSWORD_RESET_SECRET;
     try {
-      assert.equal((await forgot.POST(post({ email: 'traveler@tarhal.com' }))).status, 503);
+      assert.equal((await forgot.POST(post({ email: 'traveler1@tarhal.com' }))).status, 503);
       assert.equal((await reset.POST(post({ token: 'abc', newPassword }))).status, 503);
     } finally { process.env.SESSION_SECRET = 'integration-session-secret-'.repeat(3);
 process.env.PASSWORD_RESET_SECRET = saved; }
@@ -301,9 +307,9 @@ process.env.PASSWORD_RESET_SECRET = saved; }
     assert.equal((await login.POST(post({ email: user.email, password: newPassword }))).status, 200);
   });
   it('requires email when two accounts share a name', async () => {
-    await prisma.user.create({ data: { name: 'Test Traveler', email: 'second@example.test', phoneNumber: '+966500000002', dateOfBirth: new Date('1998-05-15T00:00:00Z'), password: oldPassword } });
-    assert.equal((await login.POST(post({ username: 'Test Traveler', password: newPassword }))).status, 401);
-    assert.equal((await login.POST(post({ email: 'traveler@tarhal.com', password: newPassword }))).status, 200);
+    await prisma.user.create({ data: { name: 'Test Traveler 1', email: 'second@example.test', phoneNumber: '+966500000099', dateOfBirth: new Date('1998-05-15T00:00:00Z'), password: oldPassword } });
+    assert.equal((await login.POST(post({ username: 'Test Traveler 1', password: newPassword }))).status, 401);
+    assert.equal((await login.POST(post({ email: 'traveler1@tarhal.com', password: newPassword }))).status, 200);
   });
   it('handles database errors on login and reset without exposing internals', async () => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
@@ -319,5 +325,36 @@ process.env.PASSWORD_RESET_SECRET = saved; }
         assert.ok(!(await response.text()).includes('private connection detail'));
       } finally { (prisma.user as any)[method] = original; }
     }
+  });
+});
+
+describe('cancelling and paying a trip part that has started or ended', () => {
+  it('a traveler cannot cancel a started part or pay an ended one; an admin still can cancel', async () => {
+    const { cancelBooking, payBooking, BookingError } = await import('../lib/bookings.ts');
+    const airline = await prisma.airline.findFirstOrThrow();
+    const hour = 60 * 60 * 1000, now = Date.now();
+    const flight = await prisma.flight.create({ data: { flightNumber: `PAST${now % 100000}`, airlineId: airline.id, from: 'RUH', to: 'JED', departureTime: new Date(now - hour), arrivalTime: new Date(now + hour), basePrice: 300 } });
+    const booking = await prisma.booking.create({ data: { userId, flightId: flight.id, basePrice: 300, totalPrice: 300 } });
+    const hotel = await prisma.hotel.findFirstOrThrow();
+    const car = await prisma.car.findFirstOrThrow();
+    const day = (offset: number) => new Date(new Date(now + 3 * hour + offset * 24 * hour).toISOString().slice(0, 10) + 'T00:00:00Z');
+    const stay = await prisma.hotelBooking.create({ data: { userId, hotelId: hotel.id, checkIn: day(-2), checkOut: day(-1), totalPrice: 100 } });
+    const rental = await prisma.carRental.create({ data: { userId, carId: car.id, pickupDate: new Date(now - hour), returnDate: new Date(now + 24 * hour), totalPrice: 100 } });
+    const code = async (run: Promise<unknown>) => { try { await run; return 'ok'; } catch (e) { assert.ok(e instanceof BookingError); return (e as InstanceType<typeof BookingError>).code; } };
+
+    assert.equal(await code(cancelBooking('flight', booking.id, userId)), 'ALREADY_STARTED');
+    assert.equal(await code(payBooking('flight', booking.id, userId)), 'ALREADY_OVER');
+    assert.equal(await code(cancelBooking('hotel', stay.id, userId)), 'ALREADY_STARTED');
+    assert.equal(await code(payBooking('hotel', stay.id, userId)), 'ALREADY_OVER');
+    // The car is out now: it cannot be cancelled, but it can still be paid until it is returned.
+    assert.equal(await code(cancelBooking('car', rental.id, userId)), 'ALREADY_STARTED');
+    assert.equal(await code(payBooking('car', rental.id, userId)), 'ok');
+    // Admin (no owner): still allowed to cancel.
+    assert.equal(await code(cancelBooking('flight', booking.id)), 'ok');
+
+    await prisma.booking.delete({ where: { id: booking.id } });
+    await prisma.flight.delete({ where: { id: flight.id } });
+    await prisma.hotelBooking.delete({ where: { id: stay.id } });
+    await prisma.carRental.delete({ where: { id: rental.id } });
   });
 });

@@ -1,5 +1,8 @@
+import { riyadhDay, riyadhTime } from '@/pages/passenger/trip';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Send, X } from 'lucide-react';
+import { ArrowRight, Send, X } from 'lucide-react';
+import { Link } from 'wouter';
+import { routes } from '@/config/routes';
 import { Money } from '@/components/money';
 import { useT } from '@/components/layout';
 import { brand } from '@/config/branding';
@@ -143,11 +146,15 @@ export default function ChatAssistant() {
                       </div>)}
                 </div>
                 {message.flights?.map((f) => (
-                  <div key={f.id} className="chat-card">
+                  // The card opens the booking page with this flight first in the results (?flight=).
+                  <Link key={f.id} className="chat-card chat-card-link" href={`${routes.passenger.flights}?flight=${encodeURIComponent(f.id)}`}
+                    onClick={() => setOpen(false)} data-testid={`chat-flight-${f.flightNumber}`}>
                     <strong dir="ltr">{f.from} → {f.to} · {f.airline ? `${f.airline} ` : ''}{f.flightNumber}</strong>
-                    <span>{format.dateTime(f.departureTime)}</span>
+                    {/* Riyadh time, like the booking pages and the boarding pass (not the visitor's own time zone). */}
+                    <span>{format.date(riyadhDay(f.departureTime))} · <bdi dir="ltr">{riyadhTime(f.departureTime)}</bdi></span>
                     <span>{fromBefore}<Money sar={f.lowestPrice} />{fromAfter} · {t('seatsCount', { count: format.number(f.availableSeats) })}</span>
-                  </div>
+                    <span className="chat-card-action">{t('chatBookFlight')} <ArrowRight className="rtl:-scale-x-100" size={13} aria-hidden="true" /></span>
+                  </Link>
                 ))}
                 {message.hotels?.map((h) => (
                   <div key={h.id} className="chat-card">

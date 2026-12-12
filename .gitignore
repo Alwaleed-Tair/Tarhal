@@ -6,3 +6,9 @@ node_modules
 
 # Built frontend (npm run build:frontend)
 public/_site
+
+# Netlify CLI local state
+.netlify
+
+# GitHub Pages demo build (npm run build:pages)
+dist-pages

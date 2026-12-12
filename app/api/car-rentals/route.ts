@@ -3,11 +3,11 @@ import { Prisma } from '@prisma/client';
 import { getCurrentUser } from '../../../lib/auth.ts';
 import { jsonObject } from '../../../lib/auth-http.ts';
 import { prisma } from '../../../lib/prisma.ts';
-import { StayError, carTotal, stayRange } from '../../../lib/stays.ts';
+import { StayError, carTotal, rentalRange } from '../../../lib/stays.ts';
 
 const fail = (status: number, error: string, field?: string) => NextResponse.json({ success: false, error, ...(field && { field }) }, { status });
 
-// POST /api/car-rentals { carId, pickupDate: "YYYY-MM-DD", returnDate: "YYYY-MM-DD", withInsurance? }
+// POST /api/car-rentals { carId, pickupDate, returnDate, withInsurance? }: "YYYY-MM-DD" or Riyadh time "YYYY-MM-DDTHH:mm".
 // Price: days x (pricePerDay + insurancePricePerDay when withInsurance). 409 when the car is unavailable or already rented for those days.
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const withInsurance = body.withInsurance === true;
   const carId = body.carId;
   try {
-    const { start, end, nights: days } = stayRange(body.pickupDate, body.returnDate, ['pickupDate', 'returnDate']);
+    const { start, end, nights: days } = rentalRange(body.pickupDate, body.returnDate);
     const rental = await prisma.$transaction(async (tx) => {
       const car = await tx.car.findUnique({ where: { id: carId } });
       if (!car) throw new StayError('NOT_FOUND');

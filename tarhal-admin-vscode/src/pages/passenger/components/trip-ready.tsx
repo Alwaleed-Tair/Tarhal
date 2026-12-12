@@ -7,7 +7,7 @@ import { Money } from '@/components/money';
 import { routes } from '@/config/routes';
 import { useFormat, useT } from '@/i18n/use-i18n';
 import type { TranslationKey } from '@/i18n/translations';
-import type { BookingTraveler } from '@/services/bookingService';
+import type { BookedTraveler } from '@/services/bookingService';
 import type { FlightOption } from '@/services/flightService';
 import { useDemoState } from '@/store/demoStore';
 import { cityLabel } from '../trip';
@@ -15,11 +15,10 @@ import { BoardingPass, bookingReference } from './boarding-pass';
 import { carDays } from './confirmation-popup';
 import type { CarPlan } from './car-rental-step';
 import type { HotelPlan } from './hotel-stay-step';
-import type { ChosenSeat } from './seat-selection-step';
 
 /** One booked part of the trip. `id` is empty and `problem` set when that part could not be booked. */
 export type TripItem =
-  | { kind: 'flight'; id: string; total: number; paid: boolean; problem?: TranslationKey; leg: 'outbound' | 'return' | null; flight: FlightOption; seats: ChosenSeat[]; travelers: BookingTraveler[] }
+  | { kind: 'flight'; id: string; total: number; paid: boolean; problem?: TranslationKey; leg: 'outbound' | 'return' | null; flight: FlightOption; travelers: BookedTraveler[] }
   | { kind: 'hotel'; id: string; total: number; paid: boolean; problem?: TranslationKey; hotel: HotelPlan }
   | { kind: 'car'; id: string; total: number; paid: boolean; problem?: TranslationKey; car: CarPlan };
 
@@ -40,6 +39,7 @@ export default function TripReady({ items, onPay, onStartOver }: Props) {
   const allPaid = booked.length > 0 && booked.every((item) => item.paid);
   const total = booked.reduce((sum, item) => sum + item.total, 0);
 
+  const when = (local: string) => (local.length > 10 ? `${format.dayMonth(local.slice(0, 10))} ${local.slice(11, 16)}` : format.dayMonth(local));
   const pay = async () => {
     setBusy(true);
     setError(null);
@@ -72,7 +72,7 @@ export default function TripReady({ items, onPay, onStartOver }: Props) {
               <div>
                 <small>{t(item.leg === 'return' ? 'tpReturnFlight' : item.leg === 'outbound' ? 'tpOutboundFlight' : 'tpFlight')}{reference(item)}</small>
                 <strong>{cityLabel(t, item.flight.from)} <ArrowRight className="rtl:-scale-x-100" size={13} /> {cityLabel(t, item.flight.to)}</strong>
-                <span>{(language === 'ar' ? item.flight.airline.nameAr : item.flight.airline.name) || t('tpAirlineUnknown')} · <bdi dir="ltr">{item.flight.flightNumber}</bdi> · <Armchair size={12} aria-hidden="true" /> <bdi dir="ltr">{item.seats.map((s) => s.code).join(', ')}</bdi></span>
+                <span>{(language === 'ar' ? item.flight.airline.nameAr : item.flight.airline.name) || t('tpAirlineUnknown')} · <bdi dir="ltr">{item.flight.flightNumber}</bdi> · <Armchair size={12} aria-hidden="true" /> <bdi dir="ltr">{item.travelers.length ? item.travelers.map((x) => x.seatCode || t('tpOnLap')).join(', ') : t('tpSeatsAutoShort')}</bdi></span>
                 {item.problem && <span className="trip-problem" role="alert">{t(item.problem)}</span>}
               </div>
             )}
@@ -88,7 +88,7 @@ export default function TripReady({ items, onPay, onStartOver }: Props) {
               <div>
                 <small>{t('tpCar')}{reference(item)}</small>
                 <strong>{item.car.car}</strong>
-                <span>{cityLabel(t, item.car.location)} · {format.dayMonth(item.car.pickup)} <DirArrow /> {format.dayMonth(item.car.returnDate)} · {t(carDays(item.car) === 1 ? 'tpDay1' : 'tpDays', { count: format.number(carDays(item.car)) })}</span>
+                <span>{cityLabel(t, item.car.location)} · <bdi dir="ltr">{when(item.car.pickup)}</bdi> <DirArrow /> <bdi dir="ltr">{when(item.car.returnDate)}</bdi> · {t(carDays(item.car) === 1 ? 'tpDay1' : 'tpDays', { count: format.number(carDays(item.car)) })}</span>
                 {item.problem && <span className="trip-problem" role="alert">{t(item.problem)}</span>}
               </div>
             )}
@@ -115,7 +115,7 @@ export default function TripReady({ items, onPay, onStartOver }: Props) {
         <BoardingPass key={`pass-${item.id}`} booking={{
           id: item.id,
           flight: { flightNumber: item.flight.flightNumber, from: item.flight.from, to: item.flight.to, departureTime: item.flight.departureTime, arrivalTime: item.flight.arrivalTime, airline: item.flight.airline.name, airlineAr: item.flight.airline.nameAr },
-          travelers: item.travelers.map((traveler, i) => ({ fullName: traveler.fullName, seatCode: item.seats[i]?.code ?? '', ticketClass: item.seats[i]?.ticketClass ?? '' })),
+          travelers: item.travelers,
         }} />
       ) : null))}
 
