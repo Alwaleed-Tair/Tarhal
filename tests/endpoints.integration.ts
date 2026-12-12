@@ -151,8 +151,8 @@ describe('catalogs against migrated PostgreSQL and committed seed fixtures', () 
         assert.equal(first.data.length, 20);
         assert.equal(first.pagination.pageSize, 20);
         assert.equal(first.pagination.total, count);
-        assert.equal(second.data.length, count - 20);
-        assert.equal(new Set([...first.data, ...second.data].map(row => row.id)).size, count);
+        assert.equal(second.data.length, Math.min(20, count - 20));
+        assert.equal(new Set([...first.data, ...second.data].map(row => row.id)).size, first.data.length + second.data.length);
       }
     } finally {
       await prisma.hotel.deleteMany({ where: { id: { in: extraHotels.map(row => row.id) } } });

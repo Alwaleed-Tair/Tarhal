@@ -2,16 +2,18 @@ import { SeatStatus, Role, TicketClass } from '@prisma/client';
 import { prisma } from '../prisma.ts';
 
 // --- Flight Queries ---
+// The admin table needs each flight and its airline, not the seat list: with thousands of flights the seats made the
+// answer tens of MB (over the hosting limit). `availableSeats` is the count of free seats instead.
 export async function getFlights(filters?: { airlineId?: string }) {
-  return await prisma.flight.findMany({
+  const flights = await prisma.flight.findMany({
     where: filters,
     include: {
       airline: true,
-      seats: {
-        where: { status: SeatStatus.AVAILABLE },
-      },
+      _count: { select: { seats: { where: { status: SeatStatus.AVAILABLE } } } },
     },
+    orderBy: { departureTime: 'asc' },
   });
+  return flights.map(({ _count, ...flight }) => ({ ...flight, availableSeats: _count.seats }));
 }
 
 export async function createFlightWithSeats(data: {

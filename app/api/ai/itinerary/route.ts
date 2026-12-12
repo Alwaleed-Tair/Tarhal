@@ -8,3 +8,6 @@ export const POST = structuredAiRoute({
   parse: itineraryRequest,
   run: async (input, ctx) => { const { itinerary, usage } = await generateItinerary(input, ctx); return { data: { city: input.city, ...itinerary }, usage }; },
 });
+
+// Vercel: the assistant may take up to 30 s (TARHAL_AI_TIMEOUT_MS) plus a web search; allow 60 s.
+export const maxDuration = 60;

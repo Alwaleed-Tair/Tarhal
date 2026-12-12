@@ -1,6 +1,6 @@
 /**
  * The sample data of prisma/seed.ts, built in the browser: the same hotels and cars (prisma/seeds/*.json), airlines,
- * users and 20 flights with 44 seats each, starting 10 days after the visitor's first visit.
+ * users and 20 flights with 40 seats each, starting 10 days after the visitor's first visit.
  * Passwords are stored as hashes (see shims/passwords.ts); the plain ones are only in the team's docs.
  */
 import hotels from '../../prisma/seeds/hotels.json';

@@ -73,3 +73,6 @@ export async function POST(request: Request) {
     return fail('AI_UNAVAILABLE', 'The assistant could not answer right now. Please try again.', 502);
   }
 }
+
+// Vercel: the assistant may take up to 30 s (TARHAL_AI_TIMEOUT_MS) plus a web search; allow 60 s.
+export const maxDuration = 60;

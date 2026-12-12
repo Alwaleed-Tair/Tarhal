@@ -78,5 +78,525 @@
     "rating": 3.2,
     "roomType": "Single",
     "imageUrl": "/images/hotels/heritage.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000009",
+    "name": "Najd Residence Riyadh",
+    "city": "Riyadh",
+    "address": "King Abdullah Road, Riyadh",
+    "pricePerNight": 370,
+    "rating": 3.7,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/boulevard.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000010",
+    "name": "Sidra Suites Riyadh",
+    "city": "Riyadh",
+    "address": "Tahlia Street, Riyadh",
+    "pricePerNight": 595,
+    "rating": 4.6,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/coral.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000011",
+    "name": "Masa Inn Riyadh",
+    "city": "Riyadh",
+    "address": "Olaya Street, Riyadh",
+    "pricePerNight": 785,
+    "rating": 3.8,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/waterfront.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000012",
+    "name": "Masa Grand Hotel Riyadh",
+    "city": "Riyadh",
+    "address": "Tahlia Street, Riyadh",
+    "pricePerNight": 305,
+    "rating": 4.5,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/garden.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000013",
+    "name": "Ritaj Grand Hotel Jeddah",
+    "city": "Jeddah",
+    "address": "Obhur, Jeddah",
+    "pricePerNight": 285,
+    "rating": 4.2,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/mountain.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000014",
+    "name": "Masa Inn Jeddah",
+    "city": "Jeddah",
+    "address": "Obhur, Jeddah",
+    "pricePerNight": 410,
+    "rating": 4.9,
+    "roomType": "Twin",
+    "imageUrl": "/images/hotels/oasis.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000015",
+    "name": "Jawhara Resort Jeddah",
+    "city": "Jeddah",
+    "address": "Corniche Road, Jeddah",
+    "pricePerNight": 765,
+    "rating": 3.9,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/heritage.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000016",
+    "name": "Marina Resort Jeddah",
+    "city": "Jeddah",
+    "address": "Al Hamra District, Jeddah",
+    "pricePerNight": 411,
+    "rating": 4.9,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/palm.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000017",
+    "name": "Ghaith Residence Jeddah",
+    "city": "Jeddah",
+    "address": "Al Hamra District, Jeddah",
+    "pricePerNight": 270,
+    "rating": 3.8,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/boulevard.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000018",
+    "name": "Yasmin Resort Dammam",
+    "city": "Dammam",
+    "address": "King Saud Street, Dammam",
+    "pricePerNight": 245,
+    "rating": 4.9,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/coral.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000019",
+    "name": "Jawhara Resort Dammam",
+    "city": "Dammam",
+    "address": "Al Faisaliyah, Dammam",
+    "pricePerNight": 475,
+    "rating": 4.9,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/waterfront.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000020",
+    "name": "Nakheel Resort Dammam",
+    "city": "Dammam",
+    "address": "Corniche, Dammam",
+    "pricePerNight": 295,
+    "rating": 4,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/garden.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000021",
+    "name": "Lulu Inn Dammam",
+    "city": "Dammam",
+    "address": "First Street, Dammam",
+    "pricePerNight": 415,
+    "rating": 3.8,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/mountain.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000022",
+    "name": "Faisal Residence Dammam",
+    "city": "Dammam",
+    "address": "Al Faisaliyah, Dammam",
+    "pricePerNight": 451,
+    "rating": 4.4,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/oasis.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000023",
+    "name": "Yasmin Grand Hotel Khobar",
+    "city": "Khobar",
+    "address": "King Fahd Road, Khobar",
+    "pricePerNight": 681,
+    "rating": 4,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/heritage.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000024",
+    "name": "Diwan Inn Khobar",
+    "city": "Khobar",
+    "address": "Corniche, Khobar",
+    "pricePerNight": 321,
+    "rating": 3.9,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/palm.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000025",
+    "name": "Turath Residence Khobar",
+    "city": "Khobar",
+    "address": "Prince Turki Street, Khobar",
+    "pricePerNight": 265,
+    "rating": 4.7,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/boulevard.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000026",
+    "name": "Bustan Hotel Khobar",
+    "city": "Khobar",
+    "address": "Prince Turki Street, Khobar",
+    "pricePerNight": 271,
+    "rating": 5,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/coral.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000027",
+    "name": "Areen Hotel Khobar",
+    "city": "Khobar",
+    "address": "Prince Turki Street, Khobar",
+    "pricePerNight": 335,
+    "rating": 4.3,
+    "roomType": "Twin",
+    "imageUrl": "/images/hotels/waterfront.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000028",
+    "name": "Ritaj Residence Khobar",
+    "city": "Khobar",
+    "address": "Al Aqrabiyah, Khobar",
+    "pricePerNight": 745,
+    "rating": 4.8,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/garden.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000029",
+    "name": "Turath Suites Madinah",
+    "city": "Madinah",
+    "address": "King Faisal Road, Madinah",
+    "pricePerNight": 250,
+    "rating": 3.8,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/mountain.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000030",
+    "name": "Najd Inn Madinah",
+    "city": "Madinah",
+    "address": "Central Area, Madinah",
+    "pricePerNight": 365,
+    "rating": 4.6,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/oasis.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000031",
+    "name": "Masa Suites Madinah",
+    "city": "Madinah",
+    "address": "Central Area, Madinah",
+    "pricePerNight": 695,
+    "rating": 3.8,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/heritage.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000032",
+    "name": "Majlis Hotel Madinah",
+    "city": "Madinah",
+    "address": "Sultanah Road, Madinah",
+    "pricePerNight": 315,
+    "rating": 3.4,
+    "roomType": "Twin",
+    "imageUrl": "/images/hotels/palm.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000033",
+    "name": "Areen Residence Madinah",
+    "city": "Madinah",
+    "address": "King Faisal Road, Madinah",
+    "pricePerNight": 281,
+    "rating": 4.8,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/boulevard.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000034",
+    "name": "Durrah Inn Abha",
+    "city": "Abha",
+    "address": "King Khalid Road, Abha",
+    "pricePerNight": 375,
+    "rating": 3.8,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/coral.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000035",
+    "name": "Sahab Inn Abha",
+    "city": "Abha",
+    "address": "Art Street, Abha",
+    "pricePerNight": 215,
+    "rating": 4.6,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/waterfront.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000036",
+    "name": "Masa Resort Abha",
+    "city": "Abha",
+    "address": "Al Muftaha, Abha",
+    "pricePerNight": 191,
+    "rating": 3.6,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/garden.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000037",
+    "name": "Qasr Grand Hotel Abha",
+    "city": "Abha",
+    "address": "Al Muftaha, Abha",
+    "pricePerNight": 525,
+    "rating": 3.5,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/mountain.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000038",
+    "name": "Wadi Residence Abha",
+    "city": "Abha",
+    "address": "Al Soudah Road, Abha",
+    "pricePerNight": 596,
+    "rating": 4.6,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/oasis.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000039",
+    "name": "Diwan Grand Hotel Al Baha",
+    "city": "Al Baha",
+    "address": "King Abdulaziz Road, Al Baha",
+    "pricePerNight": 465,
+    "rating": 4,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/heritage.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000040",
+    "name": "Bustan Residence Al Baha",
+    "city": "Al Baha",
+    "address": "Raghadan Forest Road, Al Baha",
+    "pricePerNight": 220,
+    "rating": 4,
+    "roomType": "Twin",
+    "imageUrl": "/images/hotels/palm.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000041",
+    "name": "Ghaith Resort Al Baha",
+    "city": "Al Baha",
+    "address": "King Abdulaziz Road, Al Baha",
+    "pricePerNight": 325,
+    "rating": 4.1,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/boulevard.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000042",
+    "name": "Marina Residence Al Baha",
+    "city": "Al Baha",
+    "address": "Al Aqiq Road, Al Baha",
+    "pricePerNight": 485,
+    "rating": 4.4,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/coral.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000043",
+    "name": "Majlis Suites Al Baha",
+    "city": "Al Baha",
+    "address": "Raghadan Forest Road, Al Baha",
+    "pricePerNight": 306,
+    "rating": 3.6,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/waterfront.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000044",
+    "name": "Sidra Grand Hotel Al Baha",
+    "city": "Al Baha",
+    "address": "King Abdulaziz Road, Al Baha",
+    "pricePerNight": 476,
+    "rating": 4.2,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/garden.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000045",
+    "name": "Faisal Hotel Taif",
+    "city": "Taif",
+    "address": "Al Shafa Road, Taif",
+    "pricePerNight": 371,
+    "rating": 4.2,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/mountain.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000046",
+    "name": "Yasmin Grand Hotel Taif",
+    "city": "Taif",
+    "address": "Al Hada Road, Taif",
+    "pricePerNight": 272,
+    "rating": 4.6,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/oasis.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000047",
+    "name": "Marina Inn Taif",
+    "city": "Taif",
+    "address": "Shubra Street, Taif",
+    "pricePerNight": 273,
+    "rating": 4.6,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/heritage.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000048",
+    "name": "Sahab Inn Taif",
+    "city": "Taif",
+    "address": "King Faisal Road, Taif",
+    "pricePerNight": 235,
+    "rating": 3.5,
+    "roomType": "Twin",
+    "imageUrl": "/images/hotels/palm.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000049",
+    "name": "Sama Residence Taif",
+    "city": "Taif",
+    "address": "King Faisal Road, Taif",
+    "pricePerNight": 560,
+    "rating": 4.5,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/boulevard.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000050",
+    "name": "Najd Grand Hotel AlUla",
+    "city": "AlUla",
+    "address": "Hegra Road, AlUla",
+    "pricePerNight": 685,
+    "rating": 4.6,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/coral.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000051",
+    "name": "Najd Hotel AlUla",
+    "city": "AlUla",
+    "address": "Old Town, AlUla",
+    "pricePerNight": 316,
+    "rating": 3.6,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/waterfront.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000052",
+    "name": "Najd Inn AlUla",
+    "city": "AlUla",
+    "address": "Old Town, AlUla",
+    "pricePerNight": 895,
+    "rating": 3.7,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/garden.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000053",
+    "name": "Sahab Grand Hotel AlUla",
+    "city": "AlUla",
+    "address": "Hegra Road, AlUla",
+    "pricePerNight": 445,
+    "rating": 4.1,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/mountain.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000054",
+    "name": "Bustan Grand Hotel AlUla",
+    "city": "AlUla",
+    "address": "Ashar Valley, AlUla",
+    "pricePerNight": 640,
+    "rating": 4,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/oasis.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000055",
+    "name": "Al Waha Suites Umluj",
+    "city": "Umluj",
+    "address": "Corniche Road, Umluj",
+    "pricePerNight": 625,
+    "rating": 5,
+    "roomType": "Suite",
+    "imageUrl": "/images/hotels/heritage.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000056",
+    "name": "Ritaj Inn Umluj",
+    "city": "Umluj",
+    "address": "Al Shoroog, Umluj",
+    "pricePerNight": 192,
+    "rating": 3.7,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/palm.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000057",
+    "name": "Nakheel Hotel Umluj",
+    "city": "Umluj",
+    "address": "Al Shoroog, Umluj",
+    "pricePerNight": 282,
+    "rating": 4.4,
+    "roomType": "Double",
+    "imageUrl": "/images/hotels/boulevard.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000058",
+    "name": "Yasmin Residence Umluj",
+    "city": "Umluj",
+    "address": "Corniche Road, Umluj",
+    "pricePerNight": 200,
+    "rating": 4.1,
+    "roomType": "Single",
+    "imageUrl": "/images/hotels/coral.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000059",
+    "name": "Najd Hotel Umluj",
+    "city": "Umluj",
+    "address": "Corniche Road, Umluj",
+    "pricePerNight": 251,
+    "rating": 3.5,
+    "roomType": "Twin",
+    "imageUrl": "/images/hotels/waterfront.jpg"
+  },
+  {
+    "id": "10000000-0000-4000-8000-000000000060",
+    "name": "Ritaj Grand Hotel Umluj",
+    "city": "Umluj",
+    "address": "Harbour Road, Umluj",
+    "pricePerNight": 390,
+    "rating": 4.1,
+    "roomType": "Family",
+    "imageUrl": "/images/hotels/garden.jpg"
   }
 ]
