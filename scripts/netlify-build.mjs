@@ -1,4 +1,4 @@
-// Netlify build (netlify.toml -> npm run build:netlify).
+// Netlify / Vercel build (netlify.toml or the Vercel build command -> npm run build:netlify).
 //
 //  1. Database URL: DATABASE_URL if set, otherwise NETLIFY_DB_URL (Netlify Database).
 //  2. prisma generate.
@@ -10,6 +10,8 @@ import { execSync } from 'node:child_process';
 
 const run = (cmd) => execSync(cmd, { stdio: 'inherit', env: process.env });
 if (!process.env.DATABASE_URL && process.env.NETLIFY_DB_URL) process.env.DATABASE_URL = process.env.NETLIFY_DB_URL;
+// Vercel + Neon: migrations and the seed use the direct (unpooled) connection; the app keeps the pooled one.
+if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
 const hasDb = Boolean(process.env.DATABASE_URL);
 
 run('npx prisma generate');
