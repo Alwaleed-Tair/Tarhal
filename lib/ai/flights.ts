@@ -19,7 +19,8 @@ export async function findFlights(from: string, to: string, date: string): Promi
       from: from.toUpperCase(), to: to.toUpperCase(),
       departureTime: { gte: start, lt: new Date(start.getTime() + 24 * 60 * 60 * 1000) },
     },
-    include: { airline: true, seats: { where: { status: 'AVAILABLE' } } },
+    // Economy seats: the booking page opens in economy, so the card shows the same seat count and lowest fare.
+    include: { airline: true, seats: { where: { status: 'AVAILABLE', ticketClass: 'ECONOMY' } } },
     orderBy: { departureTime: 'asc' },
     take: 5,
   });

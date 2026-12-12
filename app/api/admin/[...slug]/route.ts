@@ -14,7 +14,7 @@ import { carFilters, FilterError } from '../../../../lib/catalog-filters.ts';
  *   GET    /api/admin/users | cars        (?page&pageSize, { success, data, pagination })
  *   POST   /api/admin/flights | hotels | cars
  *   PATCH  /api/admin/flights/:id | hotels/:id | cars/:id | bookings/:id
- *   DELETE /api/admin/flights/:id | hotels/:id | cars/:id   (409 while it has bookings)
+ *   DELETE /api/admin/flights/:id | hotels/:id | cars/:id   (409 while it has bookings; a flight only while it has active ones)
  *
  * Errors are JSON { success: false, error, code?, field? }: 400 bad input, 401 not logged in, 403 not an admin,
  * 404 unknown path or record, 409 conflict. Database messages are never sent to the client.
@@ -82,10 +82,10 @@ const updateFlight = write('flight', async (body, id) => {
 
 const deleteFlight: Handler = async (_req, id) => {
   try {
-    const flight = await prisma.flight.findUnique({ where: { id }, select: { id: true, _count: { select: { bookings: true } } } });
+    const flight = await prisma.flight.findUnique({ where: { id }, select: { id: true, _count: { select: { bookings: { where: { isActive: true } } } } } });
     if (!flight) return fail(404, 'Flight not found', { code: 'NOT_FOUND' });
-    // Deleting would also delete its bookings (onDelete: Cascade), including cancelled ones kept for records.
-    if (flight._count.bookings > 0) return fail(409, 'This flight has bookings and cannot be deleted', { code: 'HAS_BOOKINGS' });
+    // Active bookings block the delete. A flight whose bookings are all cancelled can go, with those cancelled bookings (onDelete: Cascade).
+    if (flight._count.bookings > 0) return fail(409, 'This flight has active bookings and cannot be deleted', { code: 'HAS_BOOKINGS' });
     await prisma.flight.delete({ where: { id } });
     return json({ success: true, data: { id } });
   } catch (error) { return failure(error, 'flight'); }

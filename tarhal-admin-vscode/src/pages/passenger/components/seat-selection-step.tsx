@@ -203,7 +203,7 @@ export default function SeatSelectionStep({ flight, names, cabinClass, initialSe
           <button className="back-button" type="button" disabled={busy} onClick={() => void continueNext([])} data-testid="button-skip-seats">
             <Shuffle size={15} aria-hidden="true" /> {t('tpSkipSeats')}
           </button>
-          <button className="search-button car-continue" type="button" disabled={chosen.length === 0 || busy} onClick={() => void continueNext(chosen)} data-testid="button-continue-seats">
+          <button className="search-button car-continue" type="button" disabled={busy} onClick={() => void continueNext(chosen)} data-testid="button-continue-seats">
             <span>{busy ? t('pleaseWait') : t(leg === 'outbound' ? 'tpContinueReturnSeats' : 'tpContinueHotel')}</span><ArrowRight className="rtl:-scale-x-100" size={20} />
           </button>
         </div>

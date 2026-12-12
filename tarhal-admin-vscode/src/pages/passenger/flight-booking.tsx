@@ -23,7 +23,7 @@ import TravelerDetailsStep, { type TravelerForm } from './components/traveler-de
 import TripReady, { type TripItem } from './components/trip-ready';
 import {
   addDays, addMinutes, AIRPORT, AIRPORT_CITY, ceilHalfHour, cityLabel, DRAFT_KEY, durationMinutes, errorKey, FARE_SHARE, MAX_TRAVELERS,
-  partySize, partyTypes, riyadhDateTime, riyadhDay, riyadhTime, riyadhToday, seatCount, servedCities, TRIP_CITIES, type Party, type TripCity,
+  partySize, partyTypes, passengerTypeOn, riyadhDateTime, riyadhDay, riyadhTime, riyadhToday, seatCount, servedCities, TRIP_CITIES, type Party, type TripCity,
 } from './trip';
 
 type Stage = 'flight' | 'travelers' | 'seat' | 'hotel' | 'car' | 'complete';
@@ -167,7 +167,7 @@ export default function FlightBooking() {
     try {
       const found = await flightService.search({
         from: AIRPORT[details.from], to: AIRPORT[details.to], date: details.departure,
-        returnDate: details.returnDate ?? undefined, passengers: details.passengers, ticketClass: details.cabinClass,
+        returnDate: details.returnDate ?? undefined, ticketClass: details.cabinClass,
       });
       const byTime = (list: FlightOption[]) => list.sort((a, b) => a.departureTime.localeCompare(b.departureTime));
       setResults({ status: 'ready', outbound: byTime(found.outbound), back: found.returnFlights ? byTime(found.returnFlights) : null });
@@ -284,9 +284,9 @@ export default function FlightBooking() {
   };
 
   /** Expected price of one flight: picked seats exactly, the others from the lowest fare; children 75%, infants 10% of the base. */
-  const legEstimate = (legFlight: FlightOption, legSeats: ChosenSeat[]): { estimate: number; exact: boolean } => {
+  const legEstimate = (legFlight: FlightOption, legSeats: ChosenSeat[], legTravelers: TravelerForm[]): { estimate: number; exact: boolean } => {
     let seatIndex = 0, estimate = 0, exact = true;
-    for (const traveler of travelers) {
+    for (const traveler of legTravelers) {
       if (traveler.type === 'INFANT') { estimate += legFlight.basePrice * FARE_SHARE.INFANT; continue; }
       const seat = legSeats[seatIndex++];
       if (!seat) exact = false;
@@ -294,9 +294,14 @@ export default function FlightBooking() {
     }
     return { estimate: Math.round(estimate * 100) / 100, exact };
   };
+  // Each flight uses the travelers' age groups on its own day (the server does the same): a baby who turns 2 before the
+  // flight back is a child with a seat on that flight.
+  const travelersOn = (legFlight: FlightOption) => travelers.map((x) => ({ ...x, type: passengerTypeOn(x.dateOfBirth, riyadhDay(legFlight.departureTime)) }));
+  const outboundTravelers = flight ? travelersOn(flight) : travelers;
+  const returnTravelers = roundTrip && returnFlight ? travelersOn(returnFlight) : null;
   const legs: TripLeg[] = flight ? [
-    { flight, seats: seats[0], travelers, ...legEstimate(flight, seats[0]) },
-    ...(roundTrip && returnFlight ? [{ flight: returnFlight, seats: seats[1], travelers, ...legEstimate(returnFlight, seats[1]) }] : []),
+    { flight, seats: seats[0], travelers: outboundTravelers, ...legEstimate(flight, seats[0], outboundTravelers) },
+    ...(returnFlight && returnTravelers ? [{ flight: returnFlight, seats: seats[1], travelers: returnTravelers, ...legEstimate(returnFlight, seats[1], returnTravelers) }] : []),
   ] : [];
 
   /**
@@ -401,7 +406,7 @@ export default function FlightBooking() {
   const legFlight = seatLeg === 0 ? flight : returnFlight;
   const arrivalDay = flight ? riyadhDay(flight.arrivalTime) || search?.departure || departure : departure;
   const homeDay = roundTrip && returnFlight ? riyadhDay(returnFlight.departureTime) : null;
-  const seatedNames = travelers.filter((x) => x.type !== 'INFANT').map((x) => x.fullName);
+  const seatedNames = (seatLeg === 1 && returnTravelers ? returnTravelers : outboundTravelers).filter((x) => x.type !== 'INFANT').map((x) => x.fullName);
   // Car: in the arrival city from 30 minutes after landing, back 2 hours before the flight home; or in the home city after landing back.
   const carPlaces: CarPlace[] = flight && search ? [
     ...servedCities(search.to).map((city) => ({
