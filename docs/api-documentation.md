@@ -280,7 +280,7 @@ Admin role only: no session → `401`, a traveler → `403 { "success": false, "
 
 Validation (`400` with `field`): flight numbers letters, digits and dashes; airports 3 letters and different; departure in the future and before arrival; prices above 0 with at most 2 decimals; 1–500 seats with unique codes of up to 10 characters, `ticketClass` `ECONOMY` | `BUSINESS` | `FIRST`, multiplier above 0 and below 100; hotel rating 1–5; car year 1900 to next year, seats 1–100, `transmission` `AUTOMATIC` | `MANUAL`; `imageUrl` an `http(s)` link or a path starting with `/`; unknown fields are refused. Duplicate flight number → `409 DUPLICATE`; unknown id → `404`.
 
-Seeded admin for local testing: `admin@tarhal.com` / `hashed_password_123` (the plain-text seed password is upgraded to a hash on first login). Change it on any shared database.
+Seeded admin for local testing: `admin@tarhal.com` with the password you set in `SEED_ADMIN_PASSWORD` before seeding (stored hashed). Use a strong one on any shared database.
 
 ---
 

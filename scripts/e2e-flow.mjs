@@ -8,10 +8,22 @@
 
 const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'admin@tarhal.com';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'hashed_password_123';
+// The seed takes the admin password from SEED_ADMIN_PASSWORD, so the same variable works here.
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD || 'hashed_password_123';
 const FROM = process.env.E2E_FROM || 'RUH';
 const TO = process.env.E2E_TO || 'JED';
-const DATE = process.env.E2E_DATE || '2027-01-10';
+// The seed creates flights from 10 days after it runs, so a fixed date goes stale. Without E2E_DATE the
+// script searches the next 60 days (Riyadh time) for the first day that has a FROM->TO flight.
+let DATE = process.env.E2E_DATE || '';
+async function firstFlightDate(client) {
+  const riyadhToday = new Date(Date.now() + 3 * 60 * 60 * 1000);
+  for (let d = 0; d < 60; d++) {
+    const day = new Date(riyadhToday.getTime() + d * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const r = await client.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${day}`);
+    if (r.status === 200 && Array.isArray(r.json?.data) && r.json.data.length) return day;
+  }
+  return '';
+}
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -71,6 +83,7 @@ async function main() {
   check('Second traveler can log in', b.login.status === 200 && b.c.cookie, `status ${b.login.status}`);
 
   // Search and flight details
+  if (!DATE) DATE = await firstFlightDate(anon);
   const search = await anon.get(`/api/flights/search?from=${FROM}&to=${TO}&date=${DATE}`);
   const flight = search.json?.data?.[0];
   check(`Search ${FROM}->${TO} on ${DATE} returns a flight`, search.status === 200 && flight, `status ${search.status} ${JSON.stringify(search.json)}`);

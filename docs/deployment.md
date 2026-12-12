@@ -43,21 +43,28 @@ npm run dev                          # open http://localhost:3000
 
 **Generate secrets:** `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
 
-**Seed accounts:** `admin@tarhal.com`, `traveler1@tarhal.com`, `traveler2@tarhal.com`, password `hashed_password_123` (plain text in the seed; hashed automatically on first login).
+**Seed accounts:** `admin@tarhal.com` (password from `SEED_ADMIN_PASSWORD`), `traveler1@tarhal.com` and `traveler2@tarhal.com` (password from `SEED_TRAVELER_PASSWORD`). Both variables are required by the seed; passwords are stored hashed.
+
+**The seed deletes every table.** It refuses to run on a database that already has bookings unless `SEED_FORCE=true` (only on a throwaway database).
 
 ## 3. Tests
 
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm test` | Unit tests (auth, catalog filters, sessions, AI helpers) | nothing |
-| `BASE_URL=http://localhost:3000 npm run test:e2e` | Full flow: register → login → search → book → my bookings → cancel → admin → logout, plus security checks (28 checks) | running server + seeded database |
+| `BASE_URL=http://localhost:3000 npm run test:e2e` | Full flow: register → login → search → book → my bookings → cancel → admin → logout, plus security checks (46 checks). Finds the first day with a RUH→JED flight by itself (or set `E2E_DATE`); admin password from `E2E_ADMIN_PASSWORD` or `SEED_ADMIN_PASSWORD` | running server + seeded database |
 | `npm run test:integration` / `npm run test:ai` | Endpoint and AI integration tests | `TEST_DATABASE_URL` (local test DB) |
 
 Run `test:e2e` before every demo and after merging backend changes. Never point it at production.
 
 ## 4. Deploying to Netlify
 
-### 4.1 Database (Neon), once
+### 4.1 Database, once
+Two options. The app uses `DATABASE_URL` when it is set, otherwise Netlify's `NETLIFY_DB_URL`.
+
+**A. Netlify Database (simplest).** The `@netlify/database` package in `package.json` makes Netlify create a Postgres database for the site on the first deploy and pass it as `NETLIFY_DB_URL`. Nothing to copy. It uses Netlify credits (Credit-based plans). With this option, set `SEED_ADMIN_PASSWORD` and `SEED_TRAVELER_PASSWORD` before the first deploy: the build applies the migrations and seeds the empty database by itself (section 4.3).
+
+**B. Neon (or any Postgres)**, set `DATABASE_URL`:
 1. **Change the Neon password first.** The old connection string was committed to this public repository (`prisma/.env`, Sep 8 – Oct 15) and is still in the git history, so treat it as public.
 2. Use a fresh, empty database (or branch) for the schema v3 deployment. Schema v3 adds required columns and only migrates **empty** tables.
 3. From your machine, with `DATABASE_URL` pointing at Neon:
@@ -66,7 +73,7 @@ Run `test:e2e` before every demo and after merging backend changes. Never point 
    npx prisma db seed                 # demo data
    ```
    (`npx prisma migrate reset` does both but deletes all data: only on a database with test data.)
-4. Log in as `admin@tarhal.com` once and change its password, or set a strong one in the seed before seeding.
+4. Use strong values for `SEED_ADMIN_PASSWORD` / `SEED_TRAVELER_PASSWORD`: anyone who knows them can log in to the demo accounts.
 
 ### 4.2 Netlify site, once
 1. Netlify → *Add new site* → *Import from Git* → `Alwaleed-Tair/Tarhal`, branch `main`.
@@ -75,7 +82,8 @@ Run `test:e2e` before every demo and after merging backend changes. Never point 
 
 | Variable | Required | Notes |
 |---|---|---|
-| `DATABASE_URL` | yes | Neon connection string (pooled), with `?sslmode=require` |
+| `DATABASE_URL` | option B | Neon connection string (pooled), with `?sslmode=require`. Not needed with Netlify Database (`NETLIFY_DB_URL` is set by Netlify) |
+| `SEED_ADMIN_PASSWORD`, `SEED_TRAVELER_PASSWORD` | first deploy | when set, the build seeds an **empty** database once (never a database that has users) |
 | `SESSION_SECRET` | yes | 32+ random bytes; changing it logs everyone out |
 | `DEEPSEEK_API_KEY` | for AI chat | without it the chat returns an error, the rest works |
 | `PASSWORD_RESET_SECRET`, `PASSWORD_RESET_SUPPORT_EMAIL` | optional | password recovery returns `503` until both are set |
@@ -83,7 +91,7 @@ Run `test:e2e` before every demo and after merging backend changes. Never point 
 4. Deploy. Then run the end-to-end test against the live site **only if it uses a demo database**: `BASE_URL=https://<site>.netlify.app npm run test:e2e`.
 
 ### 4.3 Every later deploy
-Merging to `main` redeploys automatically. If the PR adds a migration, run `npx prisma migrate deploy` against Neon **before** merging.
+Merging to `main` redeploys automatically. The build (`scripts/netlify-build.mjs`) runs `prisma migrate deploy` before building, so new migrations reach the database with the deploy. Migrations must stay backwards compatible (add, don't rename or drop in one step): for a moment the old code runs against the new schema.
 
 ## 5. Known limits and troubleshooting
 
@@ -94,5 +102,7 @@ Merging to `main` redeploys automatically. If the PR adds a migration, run `npx 
 | Admin pages show a yellow "Demo data" badge | API call failed: open DevTools → Network for the status code |
 | Prisma error about the query engine on Netlify | `binaryTargets` in `prisma/schema.prisma` must include `rhel-openssl-3.0.x` (it does) and `prisma generate` must run in the build (it does) |
 | AI chat times out on Netlify | Netlify functions stop after 10 s by default (26 s maximum on paid plans). Web-search answers can take longer; keep `TARHAL_WEB_SEARCH` off for the demo if this happens |
-| Images missing (hotels, cars, airline logos) | The seed points to `/images/...` files that are not in `public/` yet |
+| Images missing (hotels, cars, cities) | Photos live in `tarhal-admin-vscode/public/images` and are served under `/_site/images`; `next.config.mjs` rewrites `/images/*` there. If you change the build output path, keep that rewrite in step |
+| AI chat answers `429` | Per-user/IP limit (`TARHAL_AI_LIMIT_USER` 30, `TARHAL_AI_LIMIT_GUEST` 10 per 10 minutes). It is kept in memory, so each Netlify function instance counts separately: also set a spending cap on the DeepSeek account |
+| `npm audit` reports high issues in `prisma` | They are in the Prisma CLI used at build time, not in the running site; the fix needs Prisma 7 (a breaking upgrade) |
 | Prices look wrong | `Decimal` fields arrive as strings (`"420"`); convert with `Number()` |

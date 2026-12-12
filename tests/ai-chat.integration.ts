@@ -12,6 +12,9 @@ if (!['localhost', '127.0.0.1', '[::1]'].includes(connection.hostname)) throw ne
 const schema = 'tarhal_ai_test_' + randomUUID().replaceAll('-', '');
 connection.searchParams.set('schema', schema);
 process.env.DATABASE_URL = connection.toString();
+// The route limits guests to 10 requests per 10 minutes (lib/ai/limits.ts); this suite sends more than that from one
+// address, so it raises the limit here and checks the limit itself in its own test at the end.
+process.env.TARHAL_AI_LIMIT_GUEST = '10000';
 
 const requests: any[] = [];
 const webRequests: any[] = [];
@@ -226,5 +229,17 @@ describe('POST /api/ai/chat end to end', () => {
     delete process.env.DEEPSEEK_API_KEY;
     assert.equal((await call(user('hi'))).status, 503);
     process.env.DEEPSEEK_API_KEY = 'test-key';
+  });
+  it('limits guests per address and answers 429 with Retry-After', async () => {
+    const { resetAiLimits } = await import('../lib/ai/limits.ts');
+    mode = 'text'; process.env.TARHAL_AI_LIMIT_GUEST = '2'; resetAiLimits();
+    const send = () => route.POST(new Request('http://localhost/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.9' }, body: JSON.stringify(user('hi')) }));
+    assert.equal((await send()).status, 200);
+    assert.equal((await send()).status, 200);
+    const third = await send();
+    assert.equal(third.status, 429);
+    assert.ok(Number(third.headers.get('Retry-After')) > 0);
+    assert.equal((await third.json()).code, 'RATE_LIMITED');
+    process.env.TARHAL_AI_LIMIT_GUEST = '10000'; resetAiLimits();
   });
 });
