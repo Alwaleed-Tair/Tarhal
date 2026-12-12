@@ -20,7 +20,7 @@ export async function POST(
     const body = await request.json().catch(() => null);
     const seatIds = body?.seatIds;
 
-    if (!Array.isArray(seatIds) || seatIds.length === 0 || seatIds.length > 9 || !seatIds.every((id) => typeof id === 'string' && id.length <= 64) || new Set(seatIds).size !== seatIds.length) {
+    if (!Array.isArray(seatIds) || seatIds.length === 0 || seatIds.length > 10 || !seatIds.every((id) => typeof id === 'string' && id.length <= 64) || new Set(seatIds).size !== seatIds.length) {
       return NextResponse.json(
         { success: false, error: 'Invalid seat selection', code: 'INVALID_INPUT' },
         { status: 400 }

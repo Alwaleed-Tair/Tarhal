@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
-import { Printer } from 'lucide-react';
+import { ExternalLink, Printer } from 'lucide-react';
+import { routes } from '@/config/routes';
 import { useFormat, useT } from '@/i18n/use-i18n';
 import type { TranslationKey } from '@/i18n/translations';
 import { qrMatrix, qrPath } from '@/lib/qr';
@@ -12,11 +13,16 @@ const CLASS_KEY: Record<string, TranslationKey> = { ECONOMY: 'ticketECONOMY', BU
 export type BoardingPassBooking = {
   id: string;
   flight: { flightNumber: string; from: string; to: string; departureTime: string; arrivalTime: string; airline: string; airlineAr: string };
-  travelers: { fullName: string; seatCode: string; ticketClass: string }[];
+  travelers: { fullName: string; seatCode: string; ticketClass: string; passengerType?: string }[];
 };
+const TYPE_KEY: Record<string, TranslationKey> = { ADULT: 'tpAdult', CHILD: 'tpChild', INFANT: 'tpInfant' };
 
 /** Short booking reference shown on the pass and in the QR code: the first 8 characters of the booking id. */
 export const bookingReference = (id: string) => id.slice(0, 8).toUpperCase();
+
+/** Path of the e-ticket page, inside the app's base path. */
+export const ticketUrl = (id: string) => `${import.meta.env.BASE_URL.replace(/\/$/, '').replace(/\/_site$/, '')}${routes.passenger.ticket(id)}`;
+const absoluteTicketUrl = (id: string) => (typeof window === 'undefined' ? ticketUrl(id) : `${window.location.origin}${ticketUrl(id)}`);
 
 function QrCode({ text, label }: { text: string; label: string }) {
   const { d, size } = useMemo(() => qrPath(qrMatrix(text)), [text]);
@@ -68,12 +74,17 @@ export function BoardingPass({ booking }: { booking: BoardingPassBooking }) {
                 <div className="boarding-wide"><dt>{t('tpPassenger')}</dt><dd data-testid="boarding-passenger">{traveler.fullName}</dd></div>
                 <div><dt>{t('tpDate')}</dt><dd>{format.date(riyadhDay(flight.departureTime))}</dd></div>
                 <div><dt>{t('tpDepartureTime')}</dt><dd dir="ltr">{riyadhTime(flight.departureTime)}</dd></div>
-                <div><dt>{t('seat')}</dt><dd dir="ltr" data-testid="boarding-seat">{traveler.seatCode}</dd></div>
+                <div><dt>{t('seat')}</dt><dd dir={traveler.seatCode ? 'ltr' : undefined} data-testid="boarding-seat">{traveler.seatCode || t('tpOnLap')}</dd></div>
+                {traveler.passengerType && traveler.passengerType !== 'ADULT' && <div><dt>{t('tpPassengerType')}</dt><dd>{t(TYPE_KEY[traveler.passengerType] ?? 'tpAdult')}</dd></div>}
                 <div><dt>{t('tpClass')}</dt><dd>{CLASS_KEY[traveler.ticketClass] ? t(CLASS_KEY[traveler.ticketClass]) : traveler.ticketClass}</dd></div>
                 <div><dt>{t('tpReference')}</dt><dd dir="ltr" data-testid="boarding-reference">{reference}</dd></div>
               </dl>
             </div>
-            <QrCode text={`TARHAL-${reference}`} label={t('tpQrLabel', { reference })} />
+            {/* The code opens the e-ticket page (a demo ticket); scanning it on a phone opens the same page. */}
+            <a className="boarding-qr-link" href={ticketUrl(booking.id)} target="_blank" rel="noopener" title={t('tpOpenTicket')} data-testid="link-ticket">
+              <QrCode text={absoluteTicketUrl(booking.id)} label={t('tpQrLabel', { reference })} />
+              <span><ExternalLink size={12} aria-hidden="true" /> {t('tpOpenTicket')}</span>
+            </a>
           </div>
         </article>
       ))}

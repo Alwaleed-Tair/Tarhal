@@ -45,7 +45,7 @@ export async function cancelBooking(type: BookingType, id: string, ownerId?: str
     if (type === 'flight') {
       const travelers = await tx.bookingTraveler.findMany({ where: { bookingId: id }, select: { seatId: true } });
       await tx.seat.updateMany({
-        where: { id: { in: travelers.map((t) => t.seatId) }, status: 'BOOKED' },
+        where: { id: { in: travelers.flatMap((t) => (t.seatId ? [t.seatId] : [])) }, status: 'BOOKED' },
         data: { status: 'AVAILABLE', heldUntil: null, heldByUserId: null },
       });
     }

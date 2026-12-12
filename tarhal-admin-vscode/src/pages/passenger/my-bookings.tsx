@@ -127,7 +127,7 @@ function CarSection({ car, onChanged }: { car: MyCarRental | null; onChanged: ()
         <>
           <CatalogPhoto className="booking-thumb" src={car.car.imageUrl} kind="car" alt={t('photoCar', { car: `${car.car.make} ${car.car.model}` })} sizes="(max-width: 700px) 92vw, 280px" />
           <strong dir="auto">{car.car.make} {car.car.model} {car.car.year ? format.year(car.car.year) : ''}</strong>
-          <span className="booking-service-detail">{cityLabel(t, car.car.city)} · {format.dayMonth(car.pickupDate)} <DirArrow /> {format.dayMonth(car.returnDate)}</span>
+          <span className="booking-service-detail">{cityLabel(t, car.car.city)} · <bdi dir="ltr">{carWhen(format, car.pickupDate)}</bdi> <DirArrow /> <bdi dir="ltr">{carWhen(format, car.returnDate)}</bdi></span>
           <span className="booking-service-detail"><Money sar={car.totalPrice} /> · <span className={`booking-part-status${car.active ? '' : ' booking-status-cancelled'}`}>{t(statusKey(car))}</span></span>
           {car.active && <CancelPart part={car} label="tpCancelCar" onDone={onChanged} />}
         </>
@@ -144,7 +144,7 @@ function BookingCard({ booking, index, hotel, car, onChanged }: { booking: MyBoo
   const { flight } = booking;
   const part: Part = { kind: 'flight', id: booking.id, active: booking.active, paymentStatus: booking.paymentStatus, totalPrice: booking.totalPrice };
   const seats = booking.travelers.map((traveler) => traveler.seatCode).filter(Boolean);
-  const classes = [...new Set(booking.travelers.map((traveler) => traveler.ticketClass))].map((c) => (CLASS_KEY[c] ? t(CLASS_KEY[c]) : c)).join(' · ');
+  const classes = [...new Set(booking.travelers.map((traveler) => traveler.ticketClass).filter(Boolean))].map((c) => (CLASS_KEY[c] ? t(CLASS_KEY[c]) : c)).join(' · ');
   const departed = Date.parse(flight.departureTime) <= Date.now();
   const canCancel = booking.active && !departed;
   // A boarding pass only for a paid flight that is still active.
@@ -296,4 +296,9 @@ export default function MyBookings() {
       </div>
     </PassengerShell>
   );
+}
+
+/** "3 Dec" for a day-only rental, "3 Dec 14:30" for a timed one (Riyadh time). */
+function carWhen(format: { dayMonth: (value: string) => string }, value: string): string {
+  return value.length > 10 ? `${format.dayMonth(value.slice(0, 10))} ${value.slice(11, 16)}` : format.dayMonth(value);
 }

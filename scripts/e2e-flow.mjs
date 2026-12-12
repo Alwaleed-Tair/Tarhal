@@ -126,6 +126,30 @@ async function main() {
   check('Owner can cancel the booking', cancel.status === 200, `status ${cancel.status}`);
   check('Cancelled seat is AVAILABLE again', await statusOf(anon, flight.id, seat.id) === 'AVAILABLE');
 
+  // A family without chosen seats: seats are given automatically, the infant sits on a lap.
+  const dep = new Date(Date.parse(flight.departureTime) + 3 * 3600_000);
+  const yearsBefore = (years, days = 0) => new Date(Date.UTC(dep.getUTCFullYear() - years, dep.getUTCMonth(), dep.getUTCDate() - days)).toISOString().slice(0, 10);
+  const family = [
+    { fullName: 'E2E Parent One', passportNumber: 'P1000001', dateOfBirth: yearsBefore(35) },
+    { fullName: 'E2E Child One', passportNumber: 'P1000002', dateOfBirth: yearsBefore(8) },
+    { fullName: 'E2E Infant One', passportNumber: 'P1000003', dateOfBirth: yearsBefore(1) },
+  ];
+  const fam = await a.c.post('/api/bookings', { flightId: flight.id, ticketClass: 'ECONOMY', travelers: family });
+  const famTravelers = fam.json?.data?.travelers ?? [];
+  const types = Object.fromEntries(famTravelers.map((x) => [x.fullName, x]));
+  check('A family books without choosing seats (201)', fam.status === 201, `status ${fam.status} ${JSON.stringify(fam.json)}`);
+  check('Adult and child get seats; the infant has none', types['E2E Parent One']?.seat?.seatCode && types['E2E Child One']?.seat?.seatCode && types['E2E Infant One'] && !types['E2E Infant One'].seatId);
+  check('Age groups come from the date of birth', types['E2E Parent One']?.passengerType === 'ADULT' && types['E2E Child One']?.passengerType === 'CHILD' && types['E2E Infant One']?.passengerType === 'INFANT');
+  const famExpected = Math.round((Number(flight.basePrice) * Number(types['E2E Parent One']?.seat?.priceMultiplier ?? 1) * 1.75 + Number(flight.basePrice) * 0.1) * 100) / 100;
+  check('Child pays 75% and infant 10%', Math.abs(Number(fam.json?.data?.totalPrice) - famExpected) < 0.02, `got ${fam.json?.data?.totalPrice}, expected ${famExpected}`);
+  if (fam.json?.data?.id) await a.c.post(cancelPath.replace('{id}', fam.json.data.id));
+  const kids = await a.c.post('/api/bookings', { flightId: flight.id, travelers: [family[1]] });
+  check('Children cannot fly without an adult (400)', kids.status === 400, `status ${kids.status}`);
+  const lap = await a.c.post('/api/bookings', { flightId: flight.id, travelers: [family[0], family[2], { ...family[2], fullName: 'E2E Infant Two' }] });
+  check('No more infants than adults (400)', lap.status === 400, `status ${lap.status}`);
+  const crowd = await a.c.post('/api/bookings', { flightId: flight.id, travelers: Array.from({ length: 11 }, (_, i) => ({ ...family[0], fullName: `E2E Adult ${i}` })) });
+  check('At most 10 travelers per booking (400)', crowd.status === 400, `status ${crowd.status}`);
+
   // Admin
   const travelerAdmin = await a.c.get('/api/admin/flights');
   check('Traveler is blocked from admin endpoints (403)', travelerAdmin.status === 403, `status ${travelerAdmin.status}`);

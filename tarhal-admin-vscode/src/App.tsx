@@ -39,6 +39,7 @@ const pages = {
   Profile: () => import('@/pages/passenger/profile'),
   TravelGuide: () => import('@/pages/passenger/travel-guide'),
   CityGuide: () => import('@/pages/passenger/city-guide'),
+  Ticket: () => import('@/pages/passenger/ticket'),
   NotFound: () => import('@/pages/passenger/not-found'),
   Login: () => import('@/pages/login'),
   Register: () => import('@/pages/register'),
@@ -49,6 +50,7 @@ const MyBookings = page(pages.MyBookings);
 const Profile = page(pages.Profile);
 const TravelGuide = page(pages.TravelGuide);
 const CityGuide = page(pages.CityGuide);
+const Ticket = page(pages.Ticket);
 const NotFound = page(pages.NotFound);
 const Login = page(pages.Login);
 const Register = page(pages.Register);
@@ -100,6 +102,7 @@ function Routes() {
         <Route path={routes.passenger.profile}><Passenger><Profile /></Passenger></Route>
         <Route path={routes.passenger.guide}><Passenger><TravelGuide /></Passenger></Route>
         <Route path="/travel-guide/:slug"><Passenger><CityGuide /></Passenger></Route>
+        <Route path="/ticket/:id"><Passenger><Ticket /></Passenger></Route>
         <Route path={routes.login}><Passenger><Login /></Passenger></Route>
         <Route path={routes.register}><Passenger><Register /></Passenger></Route>
         {/* Old traveler URLs (the first combined site and Tariq's own app) keep working. */}
