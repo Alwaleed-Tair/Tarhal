@@ -579,3 +579,4 @@ a.Panel-Note { text-decoration: underline; }
 [dir="rtl"] .ticket-route-arrow { display: inline-block; transform: scaleX(-1); }
 .flight-select-button:disabled { opacity: 0.55; filter: grayscale(0.6); cursor: not-allowed; box-shadow: none; }
 .car-step input[type="datetime-local"] { min-width: 13.5rem; font-size: 0.86rem; }
+.linked-stay-note { margin: 8px 0 0; padding: 10px 14px; border-radius: 10px; background: #eaf2fb; color: #1f4f80; font-size: 14px; font-weight: 600; text-align: start; }

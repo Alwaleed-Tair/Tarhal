@@ -24,6 +24,8 @@ export const AIRPORT_CITY: Record<string, TripCity> = Object.fromEntries(Object.
 /** Cities served by an airport city, for hotels and cars: King Fahd airport (DMM) serves Dammam and Khobar. */
 export const SERVED_CITIES: Record<string, string[]> = { Dammam: ['Dammam', 'Khobar'] };
 export const servedCities = (city: string) => SERVED_CITIES[city] ?? [city];
+/** The trip city whose airport serves a hotel or car city (Khobar -> Dammam), or null when no flight goes there (Umluj). */
+export const airportCityFor = (city: string): TripCity | null => TRIP_CITIES.find((c) => servedCities(c).includes(city)) ?? null;
 
 /** Age groups, worked out on the day of the flight like the server: adult 12+, child 2-11, infant under 2 (on a lap, no seat). */
 export type PassengerType = 'ADULT' | 'CHILD' | 'INFANT';

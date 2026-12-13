@@ -1,4 +1,4 @@
-import { riyadhDay, riyadhTime } from '@/pages/passenger/trip';
+import { airportCityFor, riyadhDay, riyadhTime } from '@/pages/passenger/trip';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Send, X } from 'lucide-react';
 import { Link } from 'wouter';
@@ -156,20 +156,33 @@ export default function ChatAssistant() {
                     <span className="chat-card-action">{t('chatBookFlight')} <ArrowRight className="rtl:-scale-x-100" size={13} aria-hidden="true" /></span>
                   </Link>
                 ))}
-                {message.hotels?.map((h) => (
-                  <div key={h.id} className="chat-card">
+                {message.hotels?.map((h) => {
+                  const body = <>
                     <strong>{h.name} · {h.city}</strong>
                     <span>★ {format.rating(h.rating)} · {h.roomType}</span>
                     <span><Money sar={h.pricePerNight} /> {t('perNight')}</span>
-                  </div>
-                ))}
-                {message.cars?.map((c) => (
-                  <div key={c.id} className="chat-card">
+                  </>;
+                  // Hotels are booked with a trip: the card opens the booking page to that city, and the hotel step has it selected.
+                  return airportCityFor(h.city)
+                    ? <Link key={h.id} className="chat-card chat-card-link" href={`${routes.passenger.flights}?hotel=${encodeURIComponent(h.id)}&city=${encodeURIComponent(h.city)}`}
+                        onClick={() => setOpen(false)} data-testid={`chat-hotel-${h.id}`}>
+                        {body}<span className="chat-card-action">{t('chatBookHotel')} <ArrowRight className="rtl:-scale-x-100" size={13} aria-hidden="true" /></span>
+                      </Link>
+                    : <div key={h.id} className="chat-card">{body}</div>;
+                })}
+                {message.cars?.map((c) => {
+                  const body = <>
                     <strong dir="ltr">{c.make} {c.model} {format.year(c.year)} · {c.city}</strong>
                     <span>{t('seatsCount', { count: format.number(c.seats) })}</span>
                     <span><Money sar={c.pricePerDay} /> {t('perDay')}</span>
-                  </div>
-                ))}
+                  </>;
+                  return airportCityFor(c.city)
+                    ? <Link key={c.id} className="chat-card chat-card-link" href={`${routes.passenger.flights}?car=${encodeURIComponent(c.id)}&city=${encodeURIComponent(c.city)}`}
+                        onClick={() => setOpen(false)} data-testid={`chat-car-${c.id}`}>
+                        {body}<span className="chat-card-action">{t('chatBookCar')} <ArrowRight className="rtl:-scale-x-100" size={13} aria-hidden="true" /></span>
+                      </Link>
+                    : <div key={c.id} className="chat-card">{body}</div>;
+                })}
               </div>
             ))}
             {loading && <div className="chat-status" aria-live="polite">{t('chatTyping')}</div>}

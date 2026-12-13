@@ -20,7 +20,7 @@ export type CarPlan = { carId: string; location: string; pickup: string; returnD
  */
 export type CarPlace = { city: string; when: 'arrival' | 'home'; earliest: string; latest: string | null };
 
-type Props = { places: CarPlace[]; initial?: CarPlan | null; onBack: () => void; onSkip: () => void; onComplete: (plan: CarPlan) => void };
+type Props = { places: CarPlace[]; initial?: CarPlan | null; prefer?: { id: string; city: string } | null; onBack: () => void; onSkip: () => void; onComplete: (plan: CarPlan) => void };
 
 const MAX_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -37,13 +37,13 @@ function defaultsFor(place: CarPlace): { pickup: string; back: string } {
  * The car step on the real available cars of GET /api/cars?city= (free for the chosen times). Only the trip's cities are offered,
  * and the times follow the flights: pick up after landing, return before the flight home. Rented when the trip is confirmed.
  */
-export default function CarRentalStep({ places, initial = null, onBack, onSkip, onComplete }: Props) {
+export default function CarRentalStep({ places, initial = null, prefer = null, onBack, onSkip, onComplete }: Props) {
   const t = useT();
   const format = useFormat();
   const { language } = useDemoState().settings;
   const placeKey = (p: CarPlace) => `${p.when}:${p.city}`;
   const [key, setKey] = useState(() => {
-    const match = initial && places.find((p) => p.city === initial.location);
+    const match = (initial && places.find((p) => p.city === initial.location)) || (prefer && places.find((p) => p.city === prefer.city));
     return placeKey(match || places[0]);
   });
   const place = places.find((p) => placeKey(p) === key) ?? places[0];
@@ -52,9 +52,11 @@ export default function CarRentalStep({ places, initial = null, onBack, onSkip, 
   const [cars, setCars] = useState<ResourceRow[] | null>(null);
   const [allBooked, setAllBooked] = useState(false);
   const [loadError, setLoadError] = useState<TranslationKey | null>(null);
-  const [carId, setCarId] = useState<string | null>(initial?.carId ?? null);
+  // A car picked in the assistant is selected when it is offered here.
+  const [carId, setCarId] = useState<string | null>(initial?.carId ?? (prefer && places.some((p) => p.city === prefer.city) ? prefer.id : null));
   const [error, setError] = useState<TranslationKey | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [preferMissing, setPreferMissing] = useState(false);
 
   /** Reason the times do not fit the trip, or null. */
   const timeProblem = (from: string, to: string): TranslationKey | null => {
@@ -85,8 +87,12 @@ export default function CarRentalStep({ places, initial = null, onBack, onSkip, 
     // Only cars that are free for the chosen times (when the times are valid; the form explains wrong times itself).
     const times = problem ? {} : { pickupDate: pickup, returnDate };
     setAllBooked(false);
-    carService.list({ page: 1, pageSize: 6, city: place.city, ...times })
-      .then(async ({ rows }) => {
+    const wantedId = prefer && prefer.city === place.city ? prefer.id : null;
+    carService.list({ page: 1, pageSize: wantedId ? 50 : 6, city: place.city, ...times })
+      .then(async ({ rows: all }) => {
+        const found = wantedId ? all.find((row) => String(row.apiId) === wantedId) : undefined;
+        const rows = found ? [found, ...all.filter((row) => row !== found)].slice(0, 6) : all.slice(0, 6);
+        if (live) setPreferMissing(Boolean(wantedId) && !found);
         if (rows.length === 0 && 'pickupDate' in times) {
           const any = await carService.list({ page: 1, pageSize: 1, city: place.city }).catch(() => null);
           if (live) setAllBooked(Boolean(any && any.rows.length));
@@ -162,6 +168,7 @@ export default function CarRentalStep({ places, initial = null, onBack, onSkip, 
 
         {loadError && <div className="passenger-state" role="alert"><p>{t(loadError)}</p><button type="button" className="back-button" onClick={() => setAttempt((n) => n + 1)}>{t('retry')}</button></div>}
         {!loadError && !cars && <p className="passenger-state" role="status">{t('loading')}</p>}
+        {cars && preferMissing && carId === prefer?.id && <p className="linked-stay-note" role="status" data-testid="text-linked-car-missing">{t('tpLinkedCarBusy')}</p>}
         {cars && cars.length === 0 && <p className="step-intro" data-testid="text-no-cars">{t(allBooked ? 'tpNoCarsDays' : 'tpNoCars', { city: cityLabel(t, place.city) })}</p>}
 
         {cars && cars.length > 0 && (

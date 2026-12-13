@@ -100,7 +100,7 @@ export const passengerEn = {
   // Traveler step
   tpTravelersKicker: 'WHO IS FLYING', tpTravelersTitle: 'Traveler details.', tpTravelersIntro: 'Enter the details as they appear on each traveler’s passport.',
   tpTravelerOnSeat: 'Traveler {n} · seat {seat}', tpFullName: 'Full name',
-  tpErrFullName: 'Enter the first and last name.', tpErrPassport: 'Use 5 to 20 letters and numbers.', tpErrBirthDate: 'Enter a date of birth in the past.', tpErrAccountUnder21: 'The account holder must be 21 or older, so this date of birth cannot be saved.', tpNoteHotelNone: 'You fly home the same day, so there is no night to book a hotel for.',
+  tpErrFullName: 'Enter the first and last name.', tpErrPassport: 'Use 5 to 20 letters and numbers.', tpLinkedCarBusy: 'The car you picked in the assistant is booked for these times. Change the times or choose another car.', tpLinkedHotelGone: 'The hotel you picked in the assistant is no longer offered. Choose another hotel.', tpLinkedHotel: 'Choose your flight to {city}. The hotel you picked will be selected for you in the hotel step.', tpLinkedCar: 'Choose your flight to {city}. The car you picked will be selected for you in the car step.', tpErrBirthDate: 'Enter a date of birth in the past.', tpErrAccountUnder21: 'The account holder must be 21 or older, so this date of birth cannot be saved.', tpNoteHotelNone: 'You fly home the same day, so there is no night to book a hotel for.',
   tpFixTravelers: 'Please fix the highlighted details.', tpBackToSeats: 'Back to seats', tpContinueHotel: 'Continue to hotel',
   // Hotel step
   tpHotelKicker: 'A PLACE TO STAY', tpHotelTitle: 'Rest well in {city}.', tpHotelIntro: 'Pick a hotel and choose how many nights you would like to stay.',
@@ -302,7 +302,7 @@ export const passengerAr: Record<keyof typeof passengerEn, string> = {
   tpHoldExpired: 'خلصت مدة الحجز المؤقت لمقاعدك. مقاعدك لسا مختارة: كمّل عشان نحجزها لك من جديد، أو اختر غيرها.',
   tpTravelersKicker: 'من المسافر', tpTravelersTitle: 'بيانات المسافرين.', tpTravelersIntro: 'اكتب البيانات زي ما هي في جواز كل مسافر.',
   tpTravelerOnSeat: 'المسافر {n} · المقعد {seat}', tpFullName: 'الاسم الكامل',
-  tpErrFullName: 'أدخل الاسم الأول والأخير.', tpErrPassport: 'استخدم من 5 إلى 20 حرفاً ورقماً.', tpErrAccountUnder21: 'صاحب الحساب لازم يكون عمره 21 سنة أو أكثر، فما يمكن حفظ تاريخ الميلاد هذا.', tpNoteHotelNone: 'بترجع في نفس اليوم، فما فيه ليلة تحجز لها فندق.', tpErrBirthDate: 'أدخل تاريخ ميلاد في الماضي.',
+  tpErrFullName: 'أدخل الاسم الأول والأخير.', tpErrPassport: 'استخدم من 5 إلى 20 حرفاً ورقماً.', tpErrAccountUnder21: 'صاحب الحساب لازم يكون عمره 21 سنة أو أكثر، فما يمكن حفظ تاريخ الميلاد هذا.', tpNoteHotelNone: 'بترجع في نفس اليوم، فما فيه ليلة تحجز لها فندق.', tpLinkedCarBusy: 'السيارة اللي اخترتها من المساعد محجوزة في هالأوقات. غيّر الأوقات أو اختر سيارة ثانية.', tpLinkedHotelGone: 'الفندق اللي اخترته من المساعد ما عاد متوفر. اختر فندق ثاني.', tpLinkedHotel: 'اختر رحلتك إلى {city}، والفندق اللي اخترته بيكون محدد لك في خطوة الفندق.', tpLinkedCar: 'اختر رحلتك إلى {city}، والسيارة اللي اخترتها بتكون محددة لك في خطوة السيارة.', tpErrBirthDate: 'أدخل تاريخ ميلاد في الماضي.',
   tpFixTravelers: 'عدّل البيانات المحددة.', tpBackToSeats: 'ارجع للمقاعد', tpContinueHotel: 'كمّل للفندق',
   tpHotelKicker: 'مكان للإقامة', tpHotelTitle: 'ارتاح زين في {city}.', tpHotelIntro: 'اختر فندق وكم ليلة بتجلس.',
 

@@ -22,7 +22,7 @@ import Sidebar from './components/passenger-sidebar';
 import TravelerDetailsStep, { type TravelerForm } from './components/traveler-details-step';
 import TripReady, { type TripItem } from './components/trip-ready';
 import {
-  addDays, addMinutes, AIRPORT, AIRPORT_CITY, ceilHalfHour, cityLabel, DRAFT_KEY, durationMinutes, errorKey, FARE_SHARE, MAX_TRAVELERS,
+  addDays, addMinutes, AIRPORT, AIRPORT_CITY, airportCityFor, ceilHalfHour, cityLabel, DRAFT_KEY, durationMinutes, errorKey, FARE_SHARE, MAX_TRAVELERS,
   partySize, partyTypes, passengerTypeOn, riyadhDateTime, riyadhDay, riyadhTime, riyadhToday, seatCount, servedCities, TRIP_CITIES, type Party, type TripCity,
 } from './trip';
 
@@ -198,6 +198,22 @@ export default function FlightBooking() {
 
   // From the assistant: /book-flight?flight=<id> fills the search with that flight's route and day and lists it first.
   const linkedFlight = new URLSearchParams(query).get('flight');
+  // From the assistant: ?hotel=<id>&city=<city> or ?car=<id>&city=<city> sets the destination; that hotel or car is selected in its step.
+  const params = new URLSearchParams(query);
+  const linkedStay = params.get('hotel') || params.get('car') ? { hotel: params.get('hotel'), car: params.get('car'), city: params.get('city') ?? '' } : null;
+  const [wanted, setWanted] = useState<{ hotel: string | null; car: string | null; city: string } | null>(null);
+  useEffect(() => {
+    if (!linkedStay) return;
+    setLocation(routes.passenger.flights, { replace: true });
+    const dest = airportCityFor(linkedStay.city);
+    if (!dest) return;
+    setWanted(linkedStay);
+    setTo(dest);
+    if (from === dest) setFrom(dest === 'Riyadh' ? 'Jeddah' : 'Riyadh');
+    setStage('flight'); setMessage(null);
+    // Only when a new link arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedStay?.hotel, linkedStay?.car, linkedStay?.city]);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
   useEffect(() => {
@@ -381,7 +397,7 @@ export default function FlightBooking() {
 
   const startOver = () => {
     setStage('flight'); setSearch(null); setResults(null); setShowResults(false); setFlight(null); setReturnFlight(null); setResultsPhase('outbound');
-    resetLater(); setTravelers([]); setCar(null); setHotel(null); setShowConfirmation(false); setItems([]); setMessage(null); setSeatNotice(null); setSuggestedId(null);
+    resetLater(); setTravelers([]); setCar(null); setHotel(null); setShowConfirmation(false); setItems([]); setMessage(null); setSeatNotice(null); setSuggestedId(null); setWanted(null);
   };
 
   const progressSteps: { id: Stage; label: TranslationKey }[] = [
@@ -589,6 +605,9 @@ export default function FlightBooking() {
 
                 <div className="form-footer">
                   <p className={`form-message${message ? ' visible' : ''}`} aria-live="polite">{message ? t(message) : ' '}</p>
+                  {wanted && !message && (
+                    <p className="linked-stay-note" role="status" data-testid="text-linked-stay">{t(wanted.hotel ? 'tpLinkedHotel' : 'tpLinkedCar', { city: cityLabel(t, wanted.city) })}</p>
+                  )}
                   <button className="search-button" type="submit" data-testid="button-search-flights"><span>{t('tpSearchFlights')}</span><ArrowRight className="rtl:-scale-x-100" size={21} /></button>
                 </div>
               </form>
@@ -608,10 +627,11 @@ export default function FlightBooking() {
           {(stage === 'hotel' || stage === 'car') && <HoldTimer until={firstHoldEnd} />}
           {stage === 'hotel' && flight && search && (
             <HotelStayStep cities={servedCities(search.to)} firstDay={arrivalDay} lastDay={homeDay} guests={partySize(search.party)} initial={hotel}
+              prefer={wanted?.hotel ? { id: wanted.hotel, city: wanted.city } : null}
               onBack={() => { setSeatLeg(roundTrip ? 1 : 0); setStage('seat'); }} onSkip={() => { setHotel(null); setStage('car'); }} onComplete={(plan) => { setHotel(plan); setStage('car'); }} />
           )}
           {stage === 'car' && flight && (
-            <CarRentalStep places={carPlaces} initial={car}
+            <CarRentalStep places={carPlaces} initial={car} prefer={wanted?.car ? { id: wanted.car, city: wanted.city } : null}
               onBack={() => setStage('hotel')} onSkip={() => { setCar(null); setShowConfirmation(true); }} onComplete={(plan) => { setCar(plan); setShowConfirmation(true); }} />
           )}
 
