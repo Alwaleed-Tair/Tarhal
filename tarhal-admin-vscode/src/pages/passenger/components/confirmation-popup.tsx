@@ -51,7 +51,6 @@ export default function ConfirmationPopup({ legs, hotel, car, onBook, onClose }:
   const flightsTotal = legs.reduce((sum, leg) => sum + legTotal(leg), 0);
   const hotelTotal = hotel ? hotel.nightlyRate * hotel.nights : 0;
   const carTotal = car ? car.dailyRate * carDays(car) : 0;
-  const group = legs[0] ? partyText(t, format, legs[0].travelers) : '';
   const seatsText = (leg: TripLeg) => {
     const seated = leg.travelers.filter((x) => x.type !== 'INFANT').length;
     const picked = leg.seats.map((seat) => seat.code).join(', ');
@@ -83,7 +82,7 @@ export default function ConfirmationPopup({ legs, hotel, car, onBook, onClose }:
               <div>
                 <strong>{t(legs.length > 1 ? (index === 0 ? 'tpOutboundFlight' : 'tpReturnFlight') : 'tpFlight')} · <bdi dir="ltr">{leg.flight.flightNumber}</bdi></strong>
                 <span>{cityLabel(t, leg.flight.from)} <DirArrow /> {cityLabel(t, leg.flight.to)} · <bdi dir="ltr">{seatsText(leg)}</bdi></span>
-                <small>{format.date(riyadhDay(leg.flight.departureTime))} · <bdi dir="ltr">{riyadhTime(leg.flight.departureTime)}</bdi> · {group}</small>
+                <small>{format.date(riyadhDay(leg.flight.departureTime))} · <bdi dir="ltr">{riyadhTime(leg.flight.departureTime)}</bdi> · {partyText(t, format, leg.travelers)}</small>
               </div>
               <b data-testid={`text-flight-total-${index}`}>{leg.exact ? '' : '≈ '}<Money sar={legTotal(leg)} /></b>
             </div>

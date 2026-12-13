@@ -127,7 +127,13 @@ function ResourcePage({ kind }: { kind: Service }) {
     };
   }, [bookings, kind]);
   const bookingState = { loading: bookingStatus === 'loading', noData: bookingStatus === 'error', noDataLabel: t('couldNotLoad') };
-  const availableOnPage = data.rows.filter((row) => row.isAvailable !== false).length;
+  // Available cars across every page: GET /api/cars lists only available cars, with the same filters (page size 1, its total).
+  const { data: availableTotal } = useAdminData<number>(
+    () => (kind === 'car' ? carService.list({ ...request.query, page: 1, pageSize: 1 }).then((r) => r.pagination?.total ?? r.rows.length) : Promise.resolve(0)),
+    () => data.rows.filter((row) => row.isAvailable !== false).length,
+    0,
+    `${kind}|${JSON.stringify(request.query)}|${data.total}|${data.rows.map((row) => row.isAvailable).join()}`,
+  );
   const metrics = kind === 'flight'
     ? [
         { label: t('totalFlights'), value: totals.flights, render: count, ...dataState },
@@ -142,8 +148,7 @@ function ResourcePage({ kind }: { kind: Service }) {
         ]
       : [
           { label: t('carsInFleet'), value: data.total, render: count, ...dataState },
-          // Available on this page of the list (all of them when the list fits one page).
-          { label: t('availableCars'), value: availableOnPage, render: count, ...dataState },
+          { label: t('availableCars'), value: availableTotal, render: count, ...dataState },
           { label: t('paidCarRevenue'), value: stays.paid, render: (value: number) => <Money sar={value} />, ...bookingState },
         ];
 

@@ -68,7 +68,7 @@ function CancelPart({ part, label, onDone }: { part: Part; label: TranslationKey
       {error && <p className="booking-cancel-error" role="alert">{t(error)}</p>}
       {confirming ? (
         <>
-          <span>{t('tpCancelConfirm')}</span>
+          <span>{t(part.kind === 'flight' ? 'tpCancelConfirm' : 'tpCancelConfirmStay')}</span>
           <button type="button" className="booking-cancel-button" onClick={() => setConfirming(false)} disabled={busy}>{t('tpKeepBooking')}</button>
           <button type="button" className="booking-cancel-button danger" onClick={() => void cancel()} disabled={busy} data-testid={`button-confirm-cancel-${part.kind}`}>{busy ? t('pleaseWait') : t('tpYesCancel')}</button>
         </>
@@ -253,7 +253,7 @@ export default function MyBookings() {
   if (state.status === 'signedOut') return <Redirect to={`${routes.login}?next=${encodeURIComponent(routes.passenger.bookings)}`} replace />;
   const ready = state.status === 'ready' ? state : null;
   const bookings = ready?.bookings ?? [];
-  const { trips, otherHotels, otherCars } = groupTrips(bookings, ready?.hotels ?? [], ready?.cars ?? []);
+  const { ordered, trips, otherHotels, otherCars } = groupTrips(bookings, ready?.hotels ?? [], ready?.cars ?? []);
   const count = bookings.length + otherHotels.length + otherCars.length;
 
   return (
@@ -290,7 +290,7 @@ export default function MyBookings() {
           )}
 
           <div className="bookings-list">
-            {bookings.map((booking, index) => (
+            {ordered.map((booking, index) => (
               <BookingCard key={booking.id} booking={booking} index={index} hotel={trips.get(booking.id)?.hotel ?? null} car={trips.get(booking.id)?.car ?? null} onChanged={() => void reload()} />
             ))}
             {otherHotels.map((hotel) => <StayCard key={hotel.id} hotel={hotel} onChanged={() => void reload()} />)}

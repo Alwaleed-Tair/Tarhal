@@ -208,7 +208,7 @@ export function ResourceModal({ kind, mode, initialKey, rows, airlines, onClose,
               <h3>{t('sectionSchedule')}</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label={`${t('departureTime')} (${t('riyadhTime')})`} type="datetime-local" value={draft.departureTime} onChange={(value) => update('departureTime', value)} error={fieldErrors.departureTime} required ltr testId="input-flight-departure" />
-                {mode === 'add' && <Field label={`${t('arrivalTime')} (${t('riyadhTime')})`} type="datetime-local" value={draft.arrivalTime} onChange={(value) => update('arrivalTime', value)} error={fieldErrors.arrivalTime} required ltr testId="input-flight-arrival" />}
+                {<Field label={`${t('arrivalTime')} (${t('riyadhTime')})`} type="datetime-local" value={draft.arrivalTime} onChange={(value) => update('arrivalTime', value)} error={fieldErrors.arrivalTime} required ltr testId="input-flight-arrival" />}
               </div>
             </section>
             <section className="modal-section">

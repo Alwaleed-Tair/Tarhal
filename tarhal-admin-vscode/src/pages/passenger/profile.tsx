@@ -5,7 +5,7 @@ import { Redirect } from 'wouter';
 import { routes } from '@/config/routes';
 import { useFormat, useT } from '@/i18n/use-i18n';
 import type { TranslationKey } from '@/i18n/translations';
-import { httpStatus } from '@/services/api';
+import { errorCode, httpStatus } from '@/services/api';
 import { tripService, type Profile } from '@/services/tripService';
 import { logout, saveSession, useAuth } from '@/store/authStore';
 import { PassengerShell } from './components/passenger-shell';
@@ -47,6 +47,7 @@ export default function ProfilePage() {
     if (!draft.name.trim() || draft.name.trim().length > 100) next.name = 'tpErrName';
     if (!/^\+?[0-9]{8,15}$/.test(draft.phone.replace(/[\s-]/g, ''))) next.phone = 'tpErrPhone';
     if (!draft.dateOfBirth || draft.dateOfBirth >= riyadhToday()) next.dateOfBirth = 'tpErrBirthDate';
+    else if (Number(riyadhToday().slice(0, 4)) - Number(draft.dateOfBirth.slice(0, 4)) - (riyadhToday().slice(5) < draft.dateOfBirth.slice(5) ? 1 : 0) < 21) next.dateOfBirth = 'tpErrAccountUnder21';
     return next;
   };
 
@@ -73,6 +74,7 @@ export default function ProfilePage() {
     } catch (error) {
       if (httpStatus(error) === 401) { logout(); return; }
       if (httpStatus(error) === 409) setErrors({ phone: 'tpErrPhoneInUse' });
+      else if (errorCode(error) === 'UNDER_21') setErrors({ dateOfBirth: 'tpErrAccountUnder21' });
       else setMessage({ tone: 'error', key: errorKey(error) });
     } finally {
       setBusy(false);

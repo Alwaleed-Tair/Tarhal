@@ -1,4 +1,4 @@
-import { parseApiError } from '@/services/api';
+import { errorCode, parseApiError } from '@/services/api';
 import type { useT } from '@/i18n/use-i18n';
 
 /** Database and stack-trace text must never reach the screen. */
@@ -17,6 +17,7 @@ export function friendlyWriteError(error: unknown, t: ReturnType<typeof useT>): 
   if (status === 401) return t('errUnauthorized');
   if (status === 403) return t('errForbidden');
   if (status === 404) return t('errNotFound');
+  if (status === 409 && errorCode(error) === 'HAS_BOOKINGS') return t('errHasBookings');
   if (status === 409) return t('errConflict') + detail;
   if (status && status >= 500) return t('errServer');
   return t('errGeneric') + detail;

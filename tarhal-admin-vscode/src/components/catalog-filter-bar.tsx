@@ -33,6 +33,7 @@ export function CatalogFilterBar({ kind, filters, problems, cities, onChange, on
 
   return (
     <form className="filter-bar" role="search" aria-label={t('filtersLabel')} onSubmit={(event) => event.preventDefault()}>
+      {kind === 'hotel' && <Field label={t('hotelName')} {...field('name')} />}
       <SelectField label={t('city')} options={cityOptions} getLabel={cityLabel} placeholder={t('allCities')} {...field('city')} />
       <Field label={priceLabel(t('filterMinPrice'))} inputMode="decimal" ltr {...field('minPrice')} />
       <Field label={priceLabel(t('filterMaxPrice'))} inputMode="decimal" ltr {...field('maxPrice')} />

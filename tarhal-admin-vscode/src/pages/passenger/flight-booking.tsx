@@ -22,8 +22,8 @@ import Sidebar from './components/passenger-sidebar';
 import TravelerDetailsStep, { type TravelerForm } from './components/traveler-details-step';
 import TripReady, { type TripItem } from './components/trip-ready';
 import {
-  addDays, addMinutes, AIRPORT, AIRPORT_CITY, ceilHalfHour, cityLabel, DRAFT_KEY, durationMinutes, errorKey, FARE_SHARE, MAX_TRAVELERS,
-  partySize, partyTypes, riyadhDateTime, riyadhDay, riyadhTime, riyadhToday, seatCount, servedCities, TRIP_CITIES, type Party, type TripCity,
+  addDays, addMinutes, AIRPORT, AIRPORT_CITY, airportCityFor, ceilHalfHour, cityLabel, DRAFT_KEY, durationMinutes, errorKey, FARE_SHARE, MAX_TRAVELERS,
+  partySize, partyTypes, passengerTypeOn, riyadhDateTime, riyadhDay, riyadhTime, riyadhToday, seatCount, servedCities, TRIP_CITIES, type Party, type TripCity,
 } from './trip';
 
 type Stage = 'flight' | 'travelers' | 'seat' | 'hotel' | 'car' | 'complete';
@@ -167,7 +167,7 @@ export default function FlightBooking() {
     try {
       const found = await flightService.search({
         from: AIRPORT[details.from], to: AIRPORT[details.to], date: details.departure,
-        returnDate: details.returnDate ?? undefined, passengers: details.passengers, ticketClass: details.cabinClass,
+        returnDate: details.returnDate ?? undefined, ticketClass: details.cabinClass,
       });
       const byTime = (list: FlightOption[]) => list.sort((a, b) => a.departureTime.localeCompare(b.departureTime));
       setResults({ status: 'ready', outbound: byTime(found.outbound), back: found.returnFlights ? byTime(found.returnFlights) : null });
@@ -198,6 +198,22 @@ export default function FlightBooking() {
 
   // From the assistant: /book-flight?flight=<id> fills the search with that flight's route and day and lists it first.
   const linkedFlight = new URLSearchParams(query).get('flight');
+  // From the assistant: ?hotel=<id>&city=<city> or ?car=<id>&city=<city> sets the destination; that hotel or car is selected in its step.
+  const params = new URLSearchParams(query);
+  const linkedStay = params.get('hotel') || params.get('car') ? { hotel: params.get('hotel'), car: params.get('car'), city: params.get('city') ?? '' } : null;
+  const [wanted, setWanted] = useState<{ hotel: string | null; car: string | null; city: string } | null>(null);
+  useEffect(() => {
+    if (!linkedStay) return;
+    setLocation(routes.passenger.flights, { replace: true });
+    const dest = airportCityFor(linkedStay.city);
+    if (!dest) return;
+    setWanted(linkedStay);
+    setTo(dest);
+    if (from === dest) setFrom(dest === 'Riyadh' ? 'Jeddah' : 'Riyadh');
+    setStage('flight'); setMessage(null);
+    // Only when a new link arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedStay?.hotel, linkedStay?.car, linkedStay?.city]);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
   useEffect(() => {
@@ -284,9 +300,9 @@ export default function FlightBooking() {
   };
 
   /** Expected price of one flight: picked seats exactly, the others from the lowest fare; children 75%, infants 10% of the base. */
-  const legEstimate = (legFlight: FlightOption, legSeats: ChosenSeat[]): { estimate: number; exact: boolean } => {
+  const legEstimate = (legFlight: FlightOption, legSeats: ChosenSeat[], legTravelers: TravelerForm[]): { estimate: number; exact: boolean } => {
     let seatIndex = 0, estimate = 0, exact = true;
-    for (const traveler of travelers) {
+    for (const traveler of legTravelers) {
       if (traveler.type === 'INFANT') { estimate += legFlight.basePrice * FARE_SHARE.INFANT; continue; }
       const seat = legSeats[seatIndex++];
       if (!seat) exact = false;
@@ -294,9 +310,14 @@ export default function FlightBooking() {
     }
     return { estimate: Math.round(estimate * 100) / 100, exact };
   };
+  // Each flight uses the travelers' age groups on its own day (the server does the same): a baby who turns 2 before the
+  // flight back is a child with a seat on that flight.
+  const travelersOn = (legFlight: FlightOption) => travelers.map((x) => ({ ...x, type: passengerTypeOn(x.dateOfBirth, riyadhDay(legFlight.departureTime)) }));
+  const outboundTravelers = flight ? travelersOn(flight) : travelers;
+  const returnTravelers = roundTrip && returnFlight ? travelersOn(returnFlight) : null;
   const legs: TripLeg[] = flight ? [
-    { flight, seats: seats[0], travelers, ...legEstimate(flight, seats[0]) },
-    ...(roundTrip && returnFlight ? [{ flight: returnFlight, seats: seats[1], travelers, ...legEstimate(returnFlight, seats[1]) }] : []),
+    { flight, seats: seats[0], travelers: outboundTravelers, ...legEstimate(flight, seats[0], outboundTravelers) },
+    ...(returnFlight && returnTravelers ? [{ flight: returnFlight, seats: seats[1], travelers: returnTravelers, ...legEstimate(returnFlight, seats[1], returnTravelers) }] : []),
   ] : [];
 
   /**
@@ -376,7 +397,7 @@ export default function FlightBooking() {
 
   const startOver = () => {
     setStage('flight'); setSearch(null); setResults(null); setShowResults(false); setFlight(null); setReturnFlight(null); setResultsPhase('outbound');
-    resetLater(); setTravelers([]); setCar(null); setHotel(null); setShowConfirmation(false); setItems([]); setMessage(null); setSeatNotice(null); setSuggestedId(null);
+    resetLater(); setTravelers([]); setCar(null); setHotel(null); setShowConfirmation(false); setItems([]); setMessage(null); setSeatNotice(null); setSuggestedId(null); setWanted(null);
   };
 
   const progressSteps: { id: Stage; label: TranslationKey }[] = [
@@ -401,7 +422,7 @@ export default function FlightBooking() {
   const legFlight = seatLeg === 0 ? flight : returnFlight;
   const arrivalDay = flight ? riyadhDay(flight.arrivalTime) || search?.departure || departure : departure;
   const homeDay = roundTrip && returnFlight ? riyadhDay(returnFlight.departureTime) : null;
-  const seatedNames = travelers.filter((x) => x.type !== 'INFANT').map((x) => x.fullName);
+  const seatedNames = (seatLeg === 1 && returnTravelers ? returnTravelers : outboundTravelers).filter((x) => x.type !== 'INFANT').map((x) => x.fullName);
   // Car: in the arrival city from 30 minutes after landing, back 2 hours before the flight home; or in the home city after landing back.
   const carPlaces: CarPlace[] = flight && search ? [
     ...servedCities(search.to).map((city) => ({
@@ -429,7 +450,7 @@ export default function FlightBooking() {
             <div className="welcome-copy">
               <p className="eyebrow">{t(eyebrow)}</p>
               <h1 id="welcome-title">{t(title1)}<br />{t(title2)}</h1>
-              <p className="welcome-note">{t(note, { city: cityLabel(t, search?.to ?? to) })}</p>
+              <p className="welcome-note">{t(stage === 'hotel' && homeDay && homeDay === arrivalDay ? 'tpNoteHotelNone' : note, { city: cityLabel(t, search?.to ?? to) })}</p>
             </div>
             <div className="hero-art-reserved" aria-hidden="true">
               <span className="hero-orbit-ring hero-orbit-ring-outer" />
@@ -584,6 +605,9 @@ export default function FlightBooking() {
 
                 <div className="form-footer">
                   <p className={`form-message${message ? ' visible' : ''}`} aria-live="polite">{message ? t(message) : ' '}</p>
+                  {wanted && !message && (
+                    <p className="linked-stay-note" role="status" data-testid="text-linked-stay">{t(wanted.hotel ? 'tpLinkedHotel' : 'tpLinkedCar', { city: cityLabel(t, wanted.city) })}</p>
+                  )}
                   <button className="search-button" type="submit" data-testid="button-search-flights"><span>{t('tpSearchFlights')}</span><ArrowRight className="rtl:-scale-x-100" size={21} /></button>
                 </div>
               </form>
@@ -603,10 +627,11 @@ export default function FlightBooking() {
           {(stage === 'hotel' || stage === 'car') && <HoldTimer until={firstHoldEnd} />}
           {stage === 'hotel' && flight && search && (
             <HotelStayStep cities={servedCities(search.to)} firstDay={arrivalDay} lastDay={homeDay} guests={partySize(search.party)} initial={hotel}
+              prefer={wanted?.hotel ? { id: wanted.hotel, city: wanted.city } : null}
               onBack={() => { setSeatLeg(roundTrip ? 1 : 0); setStage('seat'); }} onSkip={() => { setHotel(null); setStage('car'); }} onComplete={(plan) => { setHotel(plan); setStage('car'); }} />
           )}
           {stage === 'car' && flight && (
-            <CarRentalStep places={carPlaces} initial={car}
+            <CarRentalStep places={carPlaces} initial={car} prefer={wanted?.car ? { id: wanted.car, city: wanted.city } : null}
               onBack={() => setStage('hotel')} onSkip={() => { setCar(null); setShowConfirmation(true); }} onComplete={(plan) => { setCar(plan); setShowConfirmation(true); }} />
           )}
 
@@ -651,6 +676,7 @@ export default function FlightBooking() {
                   const enough = option.availableSeats >= search.passengers;
                   // Same-day round trip: the flight back must leave at least 2 hours after the outbound flight lands.
                   const tooSoon = resultsPhase === 'return' && !!flight && Date.parse(option.departureTime) < Date.parse(flight.arrivalTime) + MIN_TURNAROUND_MS;
+                  const beforeLanding = tooSoon && !!flight && Date.parse(option.departureTime) <= Date.parse(flight.arrivalTime);
                   return (
                     <article className={`flight-result-card${option.id === suggestedId ? ' is-suggested' : ''}`} key={option.id} data-testid={`flight-${option.flightNumber}`}>
                       {option.id === suggestedId && <span className="flight-suggested-tag"><Sparkles size={12} aria-hidden="true" /> {t('tpSuggestedByAssistant')}</span>}
@@ -668,7 +694,7 @@ export default function FlightBooking() {
                         <strong>{option.lowestPrice === null ? '—' : <Money sar={option.lowestPrice} />}</strong>
                         <span>{t('tpSeatsLeft', { count: format.number(option.availableSeats) })}</span>
                         <button className="flight-select-button" type="button" disabled={!enough || tooSoon} onClick={() => chooseFlight(option)} data-testid={`button-select-flight-${option.flightNumber}`}>
-                          {tooSoon ? t('tpTooSoonAfterArrival') : enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
+                          {beforeLanding ? t('tpLeavesBeforeArrival') : tooSoon ? t('tpTooSoonAfterArrival') : enough ? t('tpSelect') : t('tpNotEnoughSeats')} <ArrowRight className="rtl:-scale-x-100" size={14} />
                         </button>
                       </div>
                     </article>

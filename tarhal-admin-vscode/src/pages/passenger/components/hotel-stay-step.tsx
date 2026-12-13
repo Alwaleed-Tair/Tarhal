@@ -29,6 +29,8 @@ type Props = {
   lastDay: string | null;
   guests: number;
   initial?: HotelPlan | null;
+  /** A hotel picked in the assistant: selected when it is in this trip's city. */
+  prefer?: { id: string; city: string } | null;
   onBack: () => void;
   onSkip: () => void;
   onComplete: (plan: HotelPlan) => void;
@@ -39,10 +41,10 @@ const nightsBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:
  * Tariq's hotel step on the real hotels of GET /api/hotels?city= (the destination city). The hotel is booked with
  * POST /api/hotel-bookings when the traveler confirms the trip; the server calculates the same total.
  */
-export default function HotelStayStep({ cities, firstDay, lastDay, guests, initial = null, onBack, onSkip, onComplete }: Props) {
+export default function HotelStayStep({ cities, firstDay, lastDay, guests, initial = null, prefer = null, onBack, onSkip, onComplete }: Props) {
   const t = useT();
   const format = useFormat();
-  const [city, setCity] = useState(() => (initial && cities.includes(initial.city) ? initial.city : cities[0]));
+  const [city, setCity] = useState(() => (initial && cities.includes(initial.city) ? initial.city : prefer && cities.includes(prefer.city) ? prefer.city : cities[0]));
   // The stay fits inside the trip: from the landing day, and back by the day of the flight home.
   const [checkIn, setCheckIn] = useState(() => (initial && initial.checkIn >= firstDay && (!lastDay || initial.checkIn < lastDay) ? initial.checkIn : firstDay));
   const maxNights = lastDay ? Math.max(1, Math.min(MAX_NIGHTS, nightsBetween(checkIn, lastDay))) : MAX_NIGHTS;
@@ -54,17 +56,23 @@ export default function HotelStayStep({ cities, firstDay, lastDay, guests, initi
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [preferMissing, setPreferMissing] = useState(false);
 
   useEffect(() => {
     let live = true;
     setHotels(null);
     setLoadError(null);
-    hotelService.list({ page: 1, pageSize: 6, city })
-      .then(({ rows }) => {
+    const wantedId = initial?.hotelId ?? (prefer && prefer.city === city ? prefer.id : null);
+    // With a hotel to select, load more so it is found, then show it first.
+    hotelService.list({ page: 1, pageSize: wantedId ? 50 : 6, city })
+      .then(({ rows: all }) => {
         if (!live) return;
+        const found = wantedId ? all.find((row) => String(row.apiId) === wantedId) : undefined;
+        const rows = found ? [found, ...all.filter((row) => row !== found)].slice(0, 6) : all.slice(0, 6);
+        setPreferMissing(Boolean(wantedId) && !initial && !found);
         setHotels(rows);
-        // Coming back to this step keeps the hotel chosen before.
-        if (initial) { const index = rows.findIndex((row) => String(row.apiId) === initial.hotelId); if (index >= 0) setSelected(index); }
+        // Coming back to this step keeps the hotel chosen before; a hotel from the assistant is chosen already.
+        if (found) setSelected(0);
       })
       .catch((err) => { if (live) setLoadError(errorKey(err)); });
     return () => { live = false; };
@@ -161,6 +169,7 @@ export default function HotelStayStep({ cities, firstDay, lastDay, guests, initi
       </div>
 
       {loadError && <div className="passenger-state" role="alert"><p>{t(loadError)}</p><button type="button" className="back-button" onClick={() => setAttempt((n) => n + 1)}>{t('retry')}</button></div>}
+      {hotels && preferMissing && <p className="linked-stay-note" role="status">{t('tpLinkedHotelGone')}</p>}
       {!loadError && !hotels && <p className="passenger-state" role="status">{t('loading')}</p>}
       {hotels && hotels.length === 0 && <p className="step-intro" data-testid="text-no-hotels">{t('tpNoHotels', { city: place })}</p>}
 

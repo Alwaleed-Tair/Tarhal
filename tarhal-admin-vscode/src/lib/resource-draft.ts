@@ -77,8 +77,9 @@ function validateFlight(mode: ModalMode, draft: ResourceDraft, selected: Resourc
   if (!draft.departureTime) errors.departureTime = required;
   else if (departureChanged && departure <= Date.now()) errors.departureTime = t('departureInFuture'); // Flight search refuses past dates.
   if (mode !== 'add') {
-    // PATCH cannot change the arrival time, so a new departure has to stay before the existing arrival.
-    if (!errors.departureTime && selected?.arrivalTime && departure >= Date.parse(selected.arrivalTime)) errors.departureTime = t('arrivalAfterDeparture');
+    // Departure and arrival can both be changed; arrival must stay after departure.
+    if (!draft.arrivalTime) errors.arrivalTime = required;
+    else if (draft.departureTime && draft.arrivalTime <= draft.departureTime) errors.arrivalTime = t('arrivalAfterDeparture');
     return;
   }
   const number = draft.flightNumber.trim().toUpperCase();
@@ -113,11 +114,12 @@ export function flightBody(draft: ResourceDraft): FlightCreateInput {
   };
 }
 
-/** Body of PATCH /api/admin/flights/:id: the API only updates these two fields, so send whichever changed. */
+/** Body of PATCH /api/admin/flights/:id: price, departure and arrival time, so send whichever changed. */
 export function flightChanges(draft: ResourceDraft, row: ResourceRow): FlightUpdateInput {
   const changes: FlightUpdateInput = {};
   if (Number(draft.price) !== row.price) changes.basePrice = Number(draft.price);
   if (draft.departureTime !== isoToRiyadhLocal(row.departureTime ?? '')) changes.departureTime = riyadhLocalToIso(draft.departureTime);
+  if (draft.arrivalTime !== isoToRiyadhLocal(row.arrivalTime ?? '')) changes.arrivalTime = riyadhLocalToIso(draft.arrivalTime);
   return changes;
 }
 

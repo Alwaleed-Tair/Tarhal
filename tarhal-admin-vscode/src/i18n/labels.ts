@@ -10,7 +10,7 @@ const AIRPORT_AR: Record<string, string> = {
 const VALUE_AR: Record<string, string> = {
   Riyadh: 'الرياض', Jeddah: 'جدة', Dubai: 'دبي', Amman: 'عمّان', Doha: 'الدوحة', Cairo: 'القاهرة',
   // Cities, room types and airlines as stored in the seed data.
-  Abha: 'أبها', AlUla: 'العلا', Dammam: 'الدمام', Madinah: 'المدينة المنورة', Taif: 'الطائف', 'Al Khobar': 'الخبر', Makkah: 'مكة المكرمة', 'Al Baha': 'الباحة', Tabuk: 'تبوك',
+  Abha: 'أبها', AlUla: 'العلا', Dammam: 'الدمام', Madinah: 'المدينة المنورة', Taif: 'الطائف', 'Al Khobar': 'الخبر', Makkah: 'مكة المكرمة', 'Al Baha': 'الباحة', Tabuk: 'تبوك', Umluj: 'أملج', Khobar: 'الخبر', Hail: 'حائل', Jazan: 'جازان', Najran: 'نجران', Yanbu: 'ينبع', 'Al Ahsa': 'الأحساء',
   Single: 'غرفة مفردة', Double: 'غرفة مزدوجة', Family: 'غرفة عائلية', Suite: 'جناح', Twin: 'غرفة بسريرين', flynas: 'طيران ناس',
   'King Suite': 'جناح كينج', Deluxe: 'ديلوكس', 'Twin Room': 'غرفة توأم', 'Standard Room': 'غرفة عادية',
   'Hilton Garden': 'هيلتون جاردن', 'The Boulevard': 'ذا بوليفارد', 'Mövenpick': 'موفنبيك',

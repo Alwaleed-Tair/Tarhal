@@ -67,6 +67,7 @@ export default function Register() {
             onChange={(event) => { form.setValue('terms', event.target.checked); form.touch('terms'); }} />
           <span>{t('acceptTerms')}</span>
         </label>
+        <details className="auth-terms-text"><summary>{t('termsRead')}</summary><p>{t('termsBody')}</p></details>
         {form.errors.terms && <small id="register-terms-error" role="alert" className="auth-error">{t(form.errors.terms)}</small>}
         <button type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? t('pleaseWait') : t('tpSignUp')}</button>
       </form>
